@@ -11,6 +11,8 @@ import Toast from "@/components/admin/Toast";
 import ContentTabs from "@/components/admin/ContentTabs";
 import { savePost } from "@/lib/actions/content";
 import { WELLNESS_CATEGORY } from "@/lib/wellness";
+import { toPostInquiry, articleShowsInquiry } from "@/lib/product-inquiry";
+import { getSetting } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 const CATEGORIES = ["Healthy Home Resources", WELLNESS_CATEGORY, "Aging In Place", "Design", "Commercial", "Project Management", "Caribbean", "News", "Company"];
@@ -21,7 +23,9 @@ export default async function PostEdit({ params }: { params: Promise<{ id: strin
   const isNew = id === "new";
   const p = isNew ? null : await db.query.posts.findFirst({ where: eq(posts.id, Number(id)) });
   if (!isNew && !p) notFound();
-  const [map, used] = await Promise.all([getMediaMap(), db.selectDistinct({ category: posts.category }).from(posts)]);
+  const [map, used, pi] = await Promise.all([getMediaMap(), db.selectDistinct({ category: posts.category }).from(posts), getSetting("product_inquiry")]);
+  const inquiry = toPostInquiry(p?.inquiry);
+  const showsNow = p ? articleShowsInquiry(p, pi, WELLNESS_CATEGORY) : false;
   // Suggestions: the usual categories plus any already in use, so a new one (typed once) is offered next time.
   const categories = Array.from(new Set([...CATEGORIES, ...used.map((r) => r.category)])).filter(Boolean);
   return (
@@ -46,6 +50,14 @@ export default async function PostEdit({ params }: { params: Promise<{ id: strin
               <button type="submit" name="intent" value="publish" className="btn btn-navy btn-sm" style={{ borderRadius: 10 }}>{p?.status === "published" ? "Save & re-publish" : "Publish now"}</button>
             </div>
             <Link href="/admin/content/posts" style={{ fontSize: 12, color: "#6b7486" }}>← Back to posts</Link>
+          </Card>
+          <Card title="Product & Design inquiry" sub="“Inspired by what you see?” at the bottom of the article, linking to the Product & Design form">
+            <label className="label label-caps">Show the CTA<select name="inquiryShow" defaultValue={inquiry.show} className="admin-input admin-input-sm"><option value="auto">Automatic (on for {WELLNESS_CATEGORY} articles)</option><option value="on">Always show on this article</option><option value="off">Hide on this article</option></select></label>
+            <span style={{ fontSize: 11, color: "#8c95a8", lineHeight: 1.5 }}>{p?.scope === "caribbean" ? "Never shown on Caribbean Blog posts." : p ? (showsNow ? "Showing on this article now." : "Not showing on this article now.") : "Applies once the article is saved."}{pi.articlesOn ? "" : " The automatic setting is switched off site-wide in Form builder → Product & Design form."}</span>
+            <label className="label label-caps">Headline<input name="inquiryHeading" defaultValue={inquiry.heading} placeholder={pi.heading} className="admin-input admin-input-sm" /></label>
+            <label className="label label-caps">Button text<input name="inquiryButton" defaultValue={inquiry.button} placeholder={pi.button} className="admin-input admin-input-sm" /></label>
+            <label className="label label-caps">Featured manufacturer<input name="inquiryManufacturer" defaultValue={inquiry.featuredManufacturer} placeholder="Optional — recorded on every inquiry from this article" className="admin-input admin-input-sm" /></label>
+            <span style={{ fontSize: 11, color: "#8c95a8", lineHeight: 1.5 }}>Leave the headline and button blank to use the site-wide wording. Visitors never see the manufacturer; it is attached to their inquiry in Leads.</span>
           </Card>
           <Card title="Cover image">
             <ImagePicker name="imageUrl" fileName="image_file" defaultValue={p?.imageUrl || ""} preview={p?.imageUrl ? resolveImg(map, p.imageUrl) : undefined} showUrl layout="stack" width="100%" height={150} />

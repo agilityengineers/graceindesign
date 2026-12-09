@@ -7,6 +7,7 @@ import {
   pgTable, pgEnum, serial, text, integer, boolean, timestamp, jsonb, numeric, date, index, unique, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { PostInquiry } from "@/lib/product-inquiry";
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -198,8 +199,14 @@ export const leads = pgTable("leads", {
   archived: boolean("archived").notNull().default(false),
   convertedProjectId: integer("converted_project_id"),
   hubspotId: text("hubspot_id"),
+  /** consultation (every form so far) | product_inquiry (the Product & Design master form, src/lib/product-inquiry.ts). */
+  kind: text("kind").notNull().default("consultation"),
+  /** Product & Design inquiries: the video, article or page title the visitor came from (looked up in the CMS, not typed). */
+  sourceTitle: text("source_title"),
+  /** Product & Design inquiries: the featured manufacturer set on that video, article or CTA block in the admin. */
+  manufacturer: text("manufacturer"),
   ...timestamps,
-}, (t) => ({ stageIdx: index("leads_stage_idx").on(t.stage), emailIdx: index("leads_email_idx").on(t.email), extIdx: index("leads_external_idx").on(t.externalSource, t.externalId) }));
+}, (t) => ({ stageIdx: index("leads_stage_idx").on(t.stage), emailIdx: index("leads_email_idx").on(t.email), extIdx: index("leads_external_idx").on(t.externalSource, t.externalId), kindIdx: index("leads_kind_idx").on(t.kind) }));
 
 /** Columns on the Leads board, editable in Admin → Leads → Board → Manage columns. */
 export const leadStages = pgTable("lead_stages", {
@@ -465,6 +472,8 @@ export const posts = pgTable("posts", {
   rssSourceId: integer("rss_source_id").references(() => rssSources.id, { onDelete: "set null" }),
   authorId: integer("author_id").references(() => users.id, { onDelete: "set null" }),
   autoShared: boolean("auto_shared").notNull().default(false),
+  /** Product & Design inquiry CTA at the bottom of the article: show (auto | on | off), heading/button overrides, featured manufacturer. */
+  inquiry: jsonb("inquiry").$type<PostInquiry>().notNull().default(sql`'{}'::jsonb`),
   ...timestamps,
 }, (t) => ({ statusIdx: index("posts_status_idx").on(t.status, t.scope, t.publishedAt) }));
 

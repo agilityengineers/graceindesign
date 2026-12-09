@@ -1,6 +1,7 @@
 import { db, siteSettings } from "@/lib/db";
 import { eq } from "drizzle-orm";
 import { GOOGLE_DEFAULTS, type GoogleSettings } from "@/lib/google";
+import { PRODUCT_INQUIRY_DEFAULTS, type ProductInquirySettings } from "@/lib/product-inquiry";
 
 export type ContactSettings = { phone: string; email: string; hours: string; address: string; addressLine2: string; utilityLabel: string; consultationsNote: string };
 export type SocialLink = { name: string; url: string; enabled: boolean };
@@ -80,6 +81,8 @@ export const SETTINGS_DEFAULTS = {
   amazon: { associateTag: "", cartButtons: true } as AmazonSettings,
   /** Google Analytics, Tag Manager, Search Console and Business Profile (Site settings → Google & SEO). */
   google: GOOGLE_DEFAULTS as GoogleSettings,
+  /** Product & Design inquiries: CTA wording, the master form's categories and who hears about a new inquiry (Form builder → Product & Design form). */
+  product_inquiry: PRODUCT_INQUIRY_DEFAULTS as ProductInquirySettings,
   newsletter: { instaUrl: "", instaApiKeyEnc: "", instaApiKeyPrefix: "", audienceIds: {}, instaAccountName: "", instaPlan: null, connectedAt: null, lastCheckedAt: null, lastCheckError: null, doubleOptIn: false, sendWelcomeEmail: true } as NewsletterSettings,
 };
 export type SettingKey = keyof typeof SETTINGS_DEFAULTS;

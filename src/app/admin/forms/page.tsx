@@ -8,6 +8,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import { Card } from "@/components/admin/ui";
 import Toast from "@/components/admin/Toast";
 import ConfirmButton from "@/components/admin/Confirm";
+import FormTabs from "@/components/admin/FormTabs";
 import Sortable from "@/components/admin/Sortable";
 import { addFormField, updateFormField, formFieldAction, reorderFormFields, saveFormSettings, savePath, deletePath } from "@/lib/actions/forms";
 import { env } from "@/lib/env";
@@ -52,7 +53,7 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
   const back = `/admin/forms?audience=${encodeURIComponent(audience?.id || "")}`;
   const livePage = audience ? Object.keys(PAGE_LABELS).find((k) => audience.pageKeys.includes(k)) : null;
   return (
-    <AdminShell user={user} active="forms" title="Form builder" subtitle="Shared questions on every service page, plus audience-specific extras">
+    <AdminShell user={user} active="forms" title="Form builder" subtitle="Shared questions on every service page, plus audience-specific extras" actions={<FormTabs active="consult" />}>
       <Toast />
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.7fr) minmax(0, 1fr)", gap: 20, alignItems: "start" }} className="g2">
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -122,7 +123,7 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
             <form action={saveFormSettings} style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
               <span className="label-caps">Email</span>
               <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>Email the team on a new consultation request<input type="checkbox" name="emailAdminOnNewLead" defaultChecked={settings.notifications.emailAdminOnNewLead} /></label>
-              <label className="label label-caps">Sales inbox (consultation requests)<input name="salesEmail" type="email" defaultValue={settings.notifications.salesEmail} className="admin-input admin-input-sm" /></label>
+              <label className="label label-caps">Sales inbox (consultation requests and Product &amp; Design inquiries)<input name="salesEmail" type="email" defaultValue={settings.notifications.salesEmail} className="admin-input admin-input-sm" /></label>
               <label className="label label-caps">Support inbox (directory, events, everything else)<input name="adminEmail" type="email" defaultValue={settings.notifications.adminEmail} className="admin-input admin-input-sm" /></label>
               <span style={{ fontSize: 11, color: "#8c95a8", lineHeight: 1.5 }}>Mail goes out from the verified senders: {env.senders.noreply.email} (no reply needed), {env.senders.support.email} (general), {env.senders.consultation.email} (sales), {env.senders.newsletter.email} (newsletter).</span>
               <span className="label-caps" style={{ marginTop: 6 }}>Text message</span>

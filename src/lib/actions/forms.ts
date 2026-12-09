@@ -7,6 +7,7 @@ import { audit } from "@/lib/server/audit";
 import { adminAction, backTo } from "./_util";
 import { str, strOrNull, parseNum, bool, slugify } from "@/lib/utils";
 import { getSetting, setSetting } from "@/lib/server/settings";
+import { cleanCategories, PRODUCT_INQUIRY_DEFAULTS as PI } from "@/lib/product-inquiry";
 
 const TYPES = ["text", "email", "phone", "select", "multiselect", "yesno", "textarea", "upload", "date", "address", "consent"];
 const STEPS = ["path", "project", "contact", "schedule", "review"];
@@ -86,3 +87,22 @@ export async function deletePath(formData: FormData) {
   const id = str(formData.get("pathId"));
   await adminAction("forms", "path", "delete", async () => { await db.delete(paths).where(eq(paths.id, id)); return id; }, { back: "/admin/forms", ok: "Audience removed (its questions were deleted; leads keep their answers)", entityId: (k) => k, revalidate: REVAL });
 }
+
+/** Form builder → Product & Design form: CTA wording, where the CTAs show, the master form's categories and notifications. */
+export async function saveProductInquirySettings(formData: FormData) {
+  await adminAction("forms", "setting", "update", async () => {
+    const cur = await getSetting("product_inquiry");
+    const categories = cleanCategories(tryParse(str(formData.get("categories"))));
+    if (!categories.some((c) => c.active)) throw new Error("Keep at least one category shown on the form");
+    const t = (k: string, max: number, fallback: string) => str(formData.get(k)).slice(0, max) || fallback;
+    await setSetting("product_inquiry", {
+      ...cur,
+      heading: t("heading", 160, PI.heading), description: t("description", 600, PI.description), button: t("button", 80, PI.button),
+      videoLink: t("videoLink", 80, PI.videoLink), videoLinksOn: bool(formData.get("videoLinksOn")), articlesOn: bool(formData.get("articlesOn")),
+      formHeading: t("formHeading", 160, PI.formHeading), submitLabel: t("submitLabel", 60, PI.submitLabel), categories,
+      emailTeam: bool(formData.get("emailTeam")), slackTeam: bool(formData.get("slackTeam")), smsTeam: bool(formData.get("smsTeam")), confirmVisitor: bool(formData.get("confirmVisitor")),
+    });
+    return "product_inquiry";
+  }, { back: "/admin/forms/product-inquiry", ok: "Product & Design form saved", entityId: (k) => k, revalidate: ["/admin/forms/product-inquiry", "/product-inquiry", "/healthy-home-resources", "/news"] });
+}
+function tryParse(v: string): unknown { try { return JSON.parse(v); } catch { return []; } }

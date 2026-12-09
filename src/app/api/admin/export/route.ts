@@ -14,8 +14,11 @@ export async function GET(req: Request) {
     const rows = await db.select({ l: leads, owner: users.name }).from(leads).leftJoin(users, eq(users.id, leads.ownerId)).orderBy(desc(leads.createdAt));
     const src = url.searchParams.get("source");
     const stageLabels = new Map((await getLeadStages()).map((s) => [s.key, s.label]));
-    const out = rows.filter((r) => !src || (r.l.sourceLabel || r.l.sourcePage) === src).map((r) => [r.l.id, r.l.name, r.l.email, r.l.phone, r.l.company, r.l.sourceLabel || r.l.sourcePage, r.l.pathId, stageLabels.get(r.l.stage) || r.l.stage, r.owner || "Unassigned", r.l.budget, r.l.timeline, r.l.tags.join("; "), r.l.followUpAt, r.l.createdAt.toISOString(), JSON.stringify(r.l.answers)]);
-    return new Response(csv([["id", "name", "email", "phone", "company", "source", "path", "stage", "owner", "budget", "timeline", "tags", "follow_up", "created_at", "answers"], ...out]), { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"` } });
+    const type = url.searchParams.get("type");
+    // Product & Design inquiry columns (type, source page, content title, manufacturer, categories, location, contact preference) sit before the raw answers.
+    const cats = (a: Record<string, unknown>) => (Array.isArray(a.categories) ? (a.categories as unknown[]).join("; ") : "");
+    const out = rows.filter((r) => (!src || (r.l.sourceLabel || r.l.sourcePage) === src) && (!type || r.l.kind === type)).map((r) => [r.l.id, r.l.name, r.l.email, r.l.phone, r.l.company, r.l.sourceLabel || r.l.sourcePage, r.l.pathId, stageLabels.get(r.l.stage) || r.l.stage, r.owner || "Unassigned", r.l.budget, r.l.timeline, r.l.tags.join("; "), r.l.followUpAt, r.l.createdAt.toISOString(), r.l.kind, r.l.sourcePage, r.l.sourceTitle, r.l.manufacturer, cats(r.l.answers), r.l.address, r.l.contactPref, JSON.stringify(r.l.answers)]);
+    return new Response(csv([["id", "name", "email", "phone", "company", "source", "path", "stage", "owner", "budget", "timeline", "tags", "follow_up", "created_at", "type", "source_page", "source_title", "manufacturer", "categories", "address_or_location", "contact_preference", "answers"], ...out]), { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"` } });
   }
   if (kind === "subscribers") {
     // Admin → Newsletter: both website lists in the shape Insta-Newsletter's Contacts → Import reads.

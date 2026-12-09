@@ -51,6 +51,24 @@ check("honeypot submissions are swallowed", bot.status === 200 || bot.status ===
 const wt = await get("/healthy-home-resources/wellness/checklist/healthy-home-walkthrough.pdf"); check("walk-through checklist PDF works", wt.status === 200 && (wt.headers.get("content-type") || "").includes("pdf"), wt.headers.get("content-type") || "");
 const ck = await get("/api/newsletter/checklist", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ firstName: "Smoke", email: `smoke-ck+${Date.now()}@example.com` }) });
 const ckj = await ck.json().catch(() => ({})); check("checklist request creates the lead and points at the download page", ck.status === 200 && ckj.ok && ckj.next === "/healthy-home-resources/wellness/checklist", `HTTP ${ck.status} ${JSON.stringify(ckj)}`);
+// 3c. Product & Design inquiries: the link under Home Health Series videos, the master form, a submission
+const piForm = await get("/product-inquiry"); check("GET /product-inquiry (master form)", piForm.status === 200 && (await piForm.text()).includes("Connect with GID"), `HTTP ${piForm.status}`);
+const hhsHtml = await (await get("/healthy-home-resources/home-health-series")).text();
+const videoRef = hhsHtml.match(/\/product-inquiry\?ref=(video%3A[0-9A-Fa-f%]+)/)?.[1];
+check("Home Health Series videos carry the product inquiry link", !!videoRef, videoRef || "no link found");
+if (videoRef) {
+  const ctx = await (await get(`/product-inquiry?ref=${videoRef}`)).text();
+  check("the form names the video it came from and links back to it", ctx.includes("asking about") && ctx.includes("Back to the video"), "");
+}
+const piEmail = `smoke-pi+${Date.now()}@example.com`;
+const piSub = await get("/api/product-inquiry", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ref: videoRef ? decodeURIComponent(videoRef) : null, categories: ["Lighting solutions", "Not a real category"], name: "Smoke Inquiry", email: piEmail, contactPref: "Email", location: "Atlanta, GA", details: "Automated smoke test — safe to delete.", website: "" }) });
+const piJ = await piSub.json().catch(() => ({}));
+check("product inquiry submits and creates a lead", piSub.status === 200 && piJ.ok && piJ.leadId > 0, `HTTP ${piSub.status} ${JSON.stringify(piJ)}`);
+const piNoCat = await get("/api/product-inquiry", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ categories: [], name: "Smoke", email: piEmail }) });
+check("product inquiry without a category is refused", piNoCat.status === 400, `HTTP ${piNoCat.status}`);
+const piCalls = await get("/api/product-inquiry", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ categories: ["Lighting solutions"], name: "Smoke", email: piEmail, contactPref: "Phone call" }) });
+check("asking for a call without a phone number is refused", piCalls.status === 400, `HTTP ${piCalls.status}`);
+
 // 4. Caribbean public forms + newsletter
 const nl = await get("/api/caribbean/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: `smoke-nl+${Date.now()}@example.com`, segment: "Caregiver", location: "Kingston, Jamaica" }) });
 check("Caribbean newsletter signup", nl.status === 200, `HTTP ${nl.status}`);

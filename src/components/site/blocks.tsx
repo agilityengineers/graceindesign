@@ -9,6 +9,8 @@ import { ArrowRight, ArrowUpRight, Heart, Rss, Play, Globe, Check } from "@/comp
 import { getProducts, getPublishedPosts, getFounder, getServiceList, getCaribbeanData, getAipPartners } from "@/lib/data/site";
 import { getMediaMap, resolveDeep, type MediaMap } from "@/lib/data/media";
 import { featuredEpisodeOf, carouselEpisodesOf } from "@/lib/episodes";
+import { videoAnchor, type ProductInquirySettings } from "@/lib/product-inquiry";
+import { InquiryCta, InquiryVideoLink } from "./ProductInquiryCta";
 import { wellGroupsOf, isDownload, type WellGroup } from "@/lib/wellness";
 import { fmtDate, slugify } from "@/lib/utils";
 import { env } from "@/lib/env";
@@ -33,6 +35,9 @@ function panelGroupsOf(groups: WellGroup[], map: MediaMap): PanelGroup[] {
 }
 /** How many cards a `guide_carousel` block shows (`limit`, default 6). */
 const carouselLimit = (v: unknown) => (Number(v) > 0 ? Number(v) : 6);
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+/** The Product & Design link text under a Home Health Series video, or "" when the site-wide switch or the episode hides it. */
+const videoLinkOf = (pi: ProductInquirySettings, ep: { hideProductLink: boolean }) => (pi.videoLinksOn && !ep.hideProductLink ? pi.videoLink.trim() || "Request product & design information" : "");
 import CaribbeanForms, { NewsletterForm, SuggestResourceForm, LeadMagnetForm } from "./CaribbeanForms";
 import EventsSection from "./EventsSection";
 import dynamic from "next/dynamic";
@@ -248,9 +253,12 @@ async function BlockView({ block: b, ctx, panelGroups }: { block: Block; ctx: Bl
           {lm.linkHref && lm.link && <Link href={lm.linkHref} style={{ fontSize: 13, color: "#c6cbd6", textAlign: "center" }}>{lm.link}</Link>}
         </aside>
       </section>); }
-    case "featured_episode": { const map = await getMediaMap(); const ep = featuredEpisodeOf(c); const poster = ep.img ? resolveDeep(map, ep.img) : ""; return (
-      <section id="featured-episode" className="reveal gx g2 g2-stack-sm" style={{ paddingTop: 72, gap: 48, alignItems: "center", gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>
+    case "featured_episode": { const [map, pi] = await Promise.all([getMediaMap(), getSetting("product_inquiry")]); const ep = featuredEpisodeOf(c); const poster = ep.img ? resolveDeep(map, ep.img) : ""; const link = videoLinkOf(pi, ep); return (
+      <section id={videoAnchor(b.id, null)} className="reveal gx g2 g2-stack-sm" style={{ paddingTop: 72, gap: 48, alignItems: "center", gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
         <div style={{ position: "relative", aspectRatio: "16/9", borderRadius: 20, overflow: "hidden", background: "#1a2238" }}>{ep.video ? <EpisodeVideo src={resolveDeep(map, ep.video)} poster={poster} title={ep.title} /> : <><img src={poster} alt={ep.title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /><div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}><span style={{ width: 84, height: 84, borderRadius: "50%", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 18px 44px rgba(26,34,56,.3)" }}><Play size={30} color="#1a2238" /></span></div></>}</div>
+        {link && <InquiryVideoLink label={link} inquiryRef={{ type: "video", blockId: b.id, index: null }} title={ep.title} />}
+        </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <span className="eyebrow">Latest episode{ep.num ? ` · ${ep.num}` : ""}</span>
           <h2 className="h2" style={{ fontSize: 40 }}>{ep.title}</h2>
@@ -259,13 +267,16 @@ async function BlockView({ block: b, ctx, panelGroups }: { block: Block; ctx: Bl
           <a href={ep.video ? "#featured-episode" : "#episodes"} className="btn btn-navy" style={{ alignSelf: "flex-start" }}>{ep.video ? "Watch now" : "See all episodes"}</a>
         </div>
       </section>); }
-    case "episode_carousel": { const map = await getMediaMap(); const eps = carouselEpisodesOf(c); if (eps.length === 0) return null; return (<div id="episodes"><Carousel eyebrow={c.eyebrow} title={c.title} cardWidth={416} count={eps.length}>{eps.map((e, i) => { const poster = e.img ? resolveDeep(map, e.img) : ""; return (
-      <div key={`${e.num}-${i}`} style={{ display: "flex", flexDirection: "column", gap: 14, color: "#1a2238" }}>
+    case "episode_carousel": { const [map, pi] = await Promise.all([getMediaMap(), getSetting("product_inquiry")]); const eps = carouselEpisodesOf(c); if (eps.length === 0) return null; return (<div id="episodes"><Carousel eyebrow={c.eyebrow} title={c.title} cardWidth={416} count={eps.length}>{eps.map((e, i) => { const poster = e.img ? resolveDeep(map, e.img) : ""; const link = videoLinkOf(pi, e); return (
+      <div key={`${e.num}-${i}`} id={videoAnchor(b.id, i)} style={{ display: "flex", flexDirection: "column", gap: 14, color: "#1a2238" }}>
         <div style={{ position: "relative", aspectRatio: "16/10", borderRadius: 14, overflow: "hidden", background: "#1a2238" }}>{e.video ? <EpisodeVideo src={resolveDeep(map, e.video)} poster={poster} title={e.title} /> : <><img src={poster} alt={e.title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" />{e.len && <span style={{ position: "absolute", bottom: 10, right: 10, padding: "4px 8px", borderRadius: 6, background: "rgba(26,34,56,.85)", color: "#fff", fontSize: 11, fontWeight: 600 }}>{e.len}</span>}<span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}><span style={{ width: 56, height: 56, borderRadius: "50%", background: "rgba(255,255,255,.92)", display: "flex", alignItems: "center", justifyContent: "center" }}><Play size={20} color="#1a2238" /></span></span></>}</div>
+        {link && <InquiryVideoLink label={link} inquiryRef={{ type: "video", blockId: b.id, index: i }} title={e.title} />}
         <span className="eyebrow eyebrow-sm" style={{ letterSpacing: ".14em" }}>{[e.num && `Episode ${e.num}`, e.room, e.video && e.len].filter(Boolean).join(" · ")}</span>
         <h3 className="display" style={{ fontSize: 26, fontWeight: 600, lineHeight: 1.2 }}>{e.title}</h3>
         <p style={{ fontSize: 14, lineHeight: 1.6, color: "#6b7486" }}>{e.desc}</p>
       </div>); })}</Carousel><div style={{ height: 104 }} /></div>); }
+    // Product & Design inquiry CTA: blank wording falls back to Form builder → Product & Design form, so one change updates every block.
+    case "product_inquiry": { const pi = await getSetting("product_inquiry"); return <InquiryCta heading={text(c.heading) || pi.heading} description={text(c.description) || pi.description} button={text(c.button) || pi.button} inquiryRef={{ type: "block", blockId: b.id }} />; }
     // The block's own `categories`, else the page's `?category=` filter (e.g. /news?category=WELLness).
     case "news_grid": { const cats = strList(c.categories).length ? strList(c.categories) : ctx.category ? [ctx.category] : []; const all = await getPublishedPosts("news", (c.count || 6) + 1, cats); const [feat, ...rest] = all; const filter = ctx.category && !strList(c.categories).length ? <div className="gx" style={{ paddingTop: 40, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", fontSize: 14, color: "#4b5569" }}><span>Showing <strong style={{ color: "#1a2238" }}>{ctx.category}</strong> articles</span><Link href="/news" style={{ fontWeight: 600, borderBottom: "1.5px solid #1a2238", paddingBottom: 2, color: "#1a2238" }}>All articles</Link><a href={`/news/rss.xml?category=${encodeURIComponent(ctx.category)}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#6b7486" }}><Rss /> RSS feed</a></div> : null; if (all.length === 0) return (<>{filter}
       <section className="gx" style={{ paddingTop: 72, paddingBottom: 104, display: "flex", flexDirection: "column", gap: 18, maxWidth: 720 }}>
