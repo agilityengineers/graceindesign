@@ -4,6 +4,7 @@ import { HomeClassicHero } from "./ClassicHero";
 import Carousel from "./Carousel";
 import Reveal from "./Reveal";
 import { ConsultButton } from "./ConsultContext";
+import { resolveCtaHref } from "@/lib/cta-href";
 import { ResourcePanelProvider, ResourceCardLink, type PanelGroup } from "./ResourcePanel";
 import { ArrowRight, ArrowUpRight, Heart, Rss, Play, Globe, Check } from "@/components/ui/Icons";
 import { getProducts, getPublishedPosts, getFounder, getServiceList, getCaribbeanData, getAipPartners } from "@/lib/data/site";
@@ -145,7 +146,16 @@ async function BlockView({ block: b, ctx, panelGroups }: { block: Block; ctx: Bl
     case "cta": return (
       <section className="mx-gx panel" style={{ marginBottom: 104, padding: "72px 80px", borderRadius: 24, background: "#e6f3fc", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 48, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 640 }}><h2 className="h2" style={{ fontSize: 44 }}>{c.title}</h2><p style={{ fontSize: 16, lineHeight: 1.7, color: "#4b5569" }}>{c.body}</p></div>
-        <ConsultButton sourceKey={ctx.sourceKey} className="btn btn-navy btn-lg" style={{ fontWeight: 700 }}>{c.cta} <ArrowRight size={18} color="#fff" width={2} /></ConsultButton>
+        {(() => {
+          // Honour the editor's CTA HREF: external links (e.g. an Etsy listing) and site pages
+          // navigate; empty or /contact… keeps opening the consultation form as before.
+          const t = resolveCtaHref(c.ctaHref);
+          const label = <>{c.cta} <ArrowRight size={18} color="#fff" width={2} /></>;
+          const cls = "btn btn-navy btn-lg", st = { fontWeight: 700 };
+          if (t.kind === "external") return <a href={t.href} className={cls} style={st} {...(t.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{label}</a>;
+          if (t.kind === "internal") return <Link href={t.href} className={cls} style={st}>{label}</Link>;
+          return <ConsultButton sourceKey={ctx.sourceKey} className={cls} style={st}>{label}</ConsultButton>;
+        })()}
       </section>);
     case "about_hero": return (
       <section className="hero-classic" style={{ minHeight: 600 }}>
