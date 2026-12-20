@@ -79,3 +79,7 @@ test("byte ranges for video playback", async () => {
   assert.equal(isVideoMime("video/mp4") && isVideoMime("video/quicktime"), true);
   assert.equal(isVideoMime("image/png") || isVideoMime(null), false);
 });
+
+test("pieces of an upload in progress are never served", () => {
+  for (const k of ["uploads-tmp/1/0b7c2f9e-3d4a-4c1b-9e2f-1a2b3c4d5e6f/0", "uploads-tmp"]) assert.equal(classifyMediaKey(k).kind, "invalid", k);
+});

@@ -29,6 +29,7 @@
     "test:magic-link-concurrency": "node tests/magic-link-concurrency.mjs",
     "test:dev-link-store": "tsx --test tests/dev-link-store.test.ts",
     "test:media-access": "tsx --test tests/media-access.test.ts",
+    "test:upload-limits": "tsx --test tests/upload-limits.test.ts",
     "test:launch-content": "node tests/launch-content.mjs",
     "test:amazon": "tsx --test tests/amazon.test.ts",
     "test:google": "tsx --test tests/google.test.ts",

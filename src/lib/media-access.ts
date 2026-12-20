@@ -25,6 +25,8 @@ export function classifyMediaKey(raw: string): MediaClass {
   const parts = key.split("/");
   if (parts.some((p) => p === "" || p === "." || p === "..")) return { kind: "invalid", key };
   const [root, second] = parts;
+  // Pieces of an upload still in progress (UPLOAD_PARTS_ROOT in upload-limits.ts) are never served.
+  if (root === "uploads-tmp") return { kind: "invalid", key };
   if (root === "leads") return { kind: second === "photos" ? "lead_photo" : "lead", key };
   if (root === "projects") return { kind: "project", key };
   return { kind: "public", key };
