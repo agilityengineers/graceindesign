@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Large videos and PDFs upload in pieces
+- **Videos up to 100 MB now upload on the live site.** The host in front of graceindesign.net refuses any single request over about 32 MB, so anything bigger failed silently: the page just sat there. Videos and PDFs now go up in 8 MB pieces, each its own request, and the server joins them into one file in the media library (`src/app/api/admin/upload/route.ts`, `src/lib/upload-client.ts`). Pieces wait in storage under `uploads-tmp/<user>/<id>/`, never served by `/api/media`, and are deleted once joined or if joining fails.
+- **Uploads start the moment you pick a file and show progress.** In the block editor, *Upload video* and *Upload PDF* send the file straight away, show "Uploading… 40%" with a bar, and fill in the link when done; click *Save draft* to put it on the page. Errors (too large, signed out, a dropped connection) appear next to the button instead of nothing happening. Each piece is retried up to three times.
+- **Media library.** The Upload card and each card's *Replace…* use the same piece-by-piece upload with progress. *Replace…* keeps the library entry, its slot and alt text, and every page using it, and deletes the old file.
+- The `uploadMedia` server action and the library's old replace form are gone; their work moved to the upload route. Only people who can edit content can upload; replacing a slot or a library entry needs the Media area. `npm run test:upload-limits` and `npm run test:media-access` cover the limits, piece sizes, upload ids and the hidden piece folder.
+
 ## Unreleased — Videos in the media library and the Home Health Series
 - **Videos show a real thumbnail in Content → Media library.** A video (MP4, MOV, M4V, WebM) used to be drawn as an image, so its card showed broken alt text. It now gets a small player that shows a frame from half a second in, a VIDEO tag, and its link to copy. The upload and Replace pickers accept video files.
 - **Videos can be up to 100 MB** (photos stay at 15 MB). The server-action and middleware body limits in `next.config.ts` went from 25 MB to 110 MB to make room.
