@@ -37,6 +37,7 @@
     "test:cc-events": "tsx --test tests/cc-events.test.ts",
     "test:events": "tsx --test tests/events.test.ts",
     "test:newsletter": "tsx --test tests/newsletter.test.ts",
+    "test:cta-href": "tsx --test tests/cta-href.test.ts",
     "test:consult-answers": "tsx --test tests/consult-answers.test.ts",
     "test:walkthrough": "tsx --test tests/walkthrough.test.ts tests/base-url.test.ts tests/communication-brand.test.ts",
     "test:image-signature": "tsx --test tests/image-signature.test.ts",
