@@ -10,6 +10,7 @@ import type { LeadStageDef } from "@/lib/db/constants";
 import type { Lead } from "@/lib/db/schema";
 import { fmtDateTime, relativeDay } from "@/lib/utils";
 import { isMediaPath } from "@/lib/consult-answers";
+import { PRODUCT_INQUIRY_KIND } from "@/lib/product-inquiry";
 
 type Activity = { id: number; type: string; body: string; attachmentUrl: string | null; createdAt: string; userName: string | null };
 type Booking = { id: number; startsAt: string; endsAt: string; status: string };
@@ -21,7 +22,10 @@ export default function LeadDrawer({ lead, stages, activity, bookings, documents
   const close = () => { const n = new URLSearchParams(sp.toString()); n.delete("open"); n.delete("ok"); n.delete("err"); router.push(`/admin/leads${n.toString() ? `?${n}` : ""}`); };
   const [tab, setTab] = useState<"note" | "call" | "email" | "sms" | "proposal">("note");
   const [showConvert, setShowConvert] = useState(false);
-  const answers = Object.entries(lead.answers || {}).filter(([k]) => !["consent", "__hp", "cft"].includes(k));
+  // Product & Design inquiries show their categories and source in their own panel, so the answers list keeps only the rest.
+  const isInquiry = lead.kind === PRODUCT_INQUIRY_KIND;
+  const inquiryCats = isInquiry && Array.isArray(lead.answers?.categories) ? (lead.answers.categories as unknown[]).map(String) : [];
+  const answers = Object.entries(lead.answers || {}).filter(([k]) => !["consent", "__hp", "cft", ...(isInquiry ? ["ref", "categories", "location", "contact_pref"] : [])].includes(k));
   const upcoming = bookings.find((b) => b.status === "booked");
   return (<>
     <div className="drawer-backdrop" onClick={close} />
@@ -56,9 +60,22 @@ export default function LeadDrawer({ lead, stages, activity, bookings, documents
           <form action={cancelBooking} style={{ display: "flex", gap: 8 }}><input type="hidden" name="id" value={lead.id} /><input type="hidden" name="bookingId" value={upcoming.id} /><input type="hidden" name="_back" value={back} /><ConfirmButton message="Cancel this consultation?" className="link-btn link-danger">Cancel booking</ConfirmButton></form>
         </div>
       )}
+      {isInquiry && (
+        <div style={{ padding: "20px 28px", borderBottom: "1px solid #eef0f4", display: "flex", flexDirection: "column", gap: 10, background: "#f7f5fe" }}>
+          <span className="label-caps" style={{ color: "#4a2fa3" }}>Product &amp; Design inquiry</span>
+          {([
+            ["From", lead.sourceTitle ? <a href={lead.sourcePage.startsWith("/") ? lead.sourcePage : "#"} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9", fontWeight: 600 }}>{lead.sourceTitle}</a> : "The Product & Design form"],
+            ["Page", lead.sourcePage.startsWith("/") ? <a href={lead.sourcePage} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9" }}>{lead.sourceLabel || lead.sourcePage} · {lead.sourcePage.split("#")[0]}</a> : lead.sourceLabel || lead.sourcePage],
+            ["Featured manufacturer", lead.manufacturer || "—"],
+            ["Interested in", inquiryCats.length ? <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{inquiryCats.map((c) => <span key={c} className="tag" style={{ background: "#e9e4fb", color: "#4a2fa3" }}>{c}</span>)}</span> : "—"],
+            ["Preferred contact", lead.contactPref || "—"],
+            ["Location", String(lead.answers?.location || lead.address || "—")],
+          ] as [string, React.ReactNode][]).map(([k, v]) => <div key={k} style={{ display: "grid", gridTemplateColumns: "150px 1fr", gap: 12, fontSize: 13 }}><span style={{ color: "#6b7486" }}>{k}</span><span style={{ fontWeight: 500, wordBreak: "break-word" }}>{v}</span></div>)}
+        </div>
+      )}
       <div style={{ padding: "20px 28px", borderBottom: "1px solid #eef0f4", display: "flex", flexDirection: "column", gap: 12 }}>
-        <span className="label-caps">Form answers · consultation path</span>
-        {answers.length ? answers.map(([q, a]) => <div key={q} style={{ display: "grid", gridTemplateColumns: "150px 1fr", gap: 12, fontSize: 13 }}><span style={{ color: "#6b7486" }}>{q.replace(/_/g, " ")}</span><span style={{ fontWeight: 500, wordBreak: "break-word" }}>{Array.isArray(a) ? (a as unknown[]).map((x, i) => isMediaPath(x) ? <a key={i} href={x} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9" }}>photo {i + 1} </a> : <span key={i}>{String(x)}{i < (a as unknown[]).length - 1 ? ", " : ""}</span>) : String(a)}</span></div>) : <span style={{ fontSize: 13, color: "#8c95a8" }}>No form answers recorded.</span>}
+        <span className="label-caps">{isInquiry ? "Additional information" : "Form answers · consultation path"}</span>
+        {answers.length ? answers.map(([q, a]) => <div key={q} style={{ display: "grid", gridTemplateColumns: "150px 1fr", gap: 12, fontSize: 13 }}><span style={{ color: "#6b7486" }}>{q.replace(/_/g, " ")}</span><span style={{ fontWeight: 500, wordBreak: "break-word" }}>{Array.isArray(a) ? (a as unknown[]).map((x, i) => isMediaPath(x) ? <a key={i} href={x} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9" }}>photo {i + 1} </a> : <span key={i}>{String(x)}{i < (a as unknown[]).length - 1 ? ", " : ""}</span>) : String(a)}</span></div>) : <span style={{ fontSize: 13, color: "#8c95a8" }}>{isInquiry ? "Nothing added." : "No form answers recorded."}</span>}
         {documents.length > 0 && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>{documents.map((d) => <a key={d.id} href={d.url} target="_blank" rel="noreferrer" className="tag" style={{ padding: "6px 10px", borderRadius: 8 }}>{d.name}</a>)}</div>}
       </div>
       <div style={{ padding: "16px 28px", borderBottom: "1px solid #eef0f4", display: "flex", flexDirection: "column", gap: 12, background: "#f7f9fc" }}>

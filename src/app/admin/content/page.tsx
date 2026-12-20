@@ -15,14 +15,14 @@ import { SHELVES, SHELF_KEYS } from "@/lib/shelves";
 import { DEFAULT_WELL_GROUPS, wellnessGroupsStarter } from "@/lib/wellness";
 import { defaultEpisodes, defaultFeaturedEpisode } from "@/lib/episodes";
 
-const BLANK_EPISODE = { num: "", room: "", title: "", desc: "", len: "", date: "", img: "", video: "" };
+const BLANK_EPISODE = { num: "", room: "", title: "", desc: "", len: "", date: "", img: "", video: "", hideProductLink: false, featuredManufacturer: "" };
 
 export const metadata = { title: "Content" };
 export const dynamic = "force-dynamic";
 /** The "Add block" menu: block types with plain names, plus ready-made product sections (`product_shelf:<shelf>` arrives pre-filled for that shelf) and events sections (`events:<region>`). */
 const BLOCK_OPTIONS: [string, string][] = [
   ["rich_text", "Rich text"], ["page_header", "Page header"], ["cta", "Call to action"], ["steps", "Steps"], ["news", "News & Insights row (optionally one category)"], ["news:wellness", "WELLness articles row (posts in the “WELLness” category)"],
-  ["wellness_groups", "WELL concepts & resource cards (with checklist sidebar)"], ["guide_carousel", "WELLness guide carousel (cards from the WELL concepts block)"], ["featured_products", "Featured products (homepage row)"], ["consult_form", "Consultation form"], ["google_map", "Google map (set in Site settings → Google & SEO)"],
+  ["wellness_groups", "WELL concepts & resource cards (with checklist sidebar)"], ["guide_carousel", "WELLness guide carousel (cards from the WELL concepts block)"], ["featured_products", "Featured products (homepage row)"], ["consult_form", "Consultation form"], ["product_inquiry", "Product & Design inquiry CTA (blank wording = Form builder → Product & Design form)"], ["google_map", "Google map (set in Site settings → Google & SEO)"],
   ...SHELF_KEYS.map((k): [string, string] => [`product_shelf:${k}`, `${SHELVES[k].name} section`]),
   ["events:caribbean", "Caribbean events section"], ["events:us", "United States events section"], ["events", "Events (choose region, state or city)"],
   ["partner_directory", "AIP Partners directory (listings from Content → AIP Partners)"], ["product_shelf", "Product shelf (every product, or pick a shelf)"], ["product_grid", "Product grid with category filters"], ["service_list", "Service list"], ["contact_steps", "Contact steps"],
