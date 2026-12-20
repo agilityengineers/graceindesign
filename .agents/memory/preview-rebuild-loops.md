@@ -26,3 +26,9 @@ Keep development and production build output isolated.
 **Why:** Repeated missing generated chunks and stylesheets broke the live preview, including an unstyled homepage. Rebuilding into a separate development directory restored it; sharing output makes builds and cache cleanup unsafe while preview is running.
 
 **How to apply:** Preserve phase-specific output directories. Clean only the affected generated directory with its server stopped; do not revert to shared build output.
+
+Verify publishing with a clean production install and uncached build in an isolated temporary copy.
+
+**Why:** A warm build passed despite a firewall-blocked locked dependency and a Google Fonts response the Next.js loader could not parse. Keep fonts bundled rather than relying on build-time downloads.
+
+**How to apply:** Include pending workspace changes in the copy and use the configured publishing command without disturbing live preview dependencies.

@@ -4,6 +4,8 @@
    Grace In Design — design tokens (from design/README.md "Design Tokens")
    --------------------------------------------------------------------------- */
 :root {
+  --font-montserrat: "Montserrat Variable";
+  --font-cormorant: "Cormorant Garamond Variable";
   --navy: #1a2238;
   --sky: #6cb6e6;
   --link: #3f9ad9;

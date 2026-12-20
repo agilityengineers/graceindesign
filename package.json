@@ -47,6 +47,8 @@
     "verify": "npm run typecheck && npm run lint && npm run build"
   },
   "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "^5.3.1",
+    "@fontsource-variable/montserrat": "^5.3.1",
     "@replit/object-storage": "^1.0.0",
     "@sendgrid/mail": "^8.1.6",
     "date-fns": "^4.1.0",

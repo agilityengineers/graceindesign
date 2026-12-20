@@ -1,21 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Montserrat, Cormorant_Garamond } from "next/font/google";
+import "@fontsource-variable/montserrat";
+import "@fontsource-variable/cormorant-garamond";
+import "@fontsource-variable/cormorant-garamond/wght-italic.css";
 import "./globals.css";
-
-const montserrat = Montserrat({
-  variable: "--font-montserrat",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: { default: "Grace In Design", template: "%s · Grace In Design" },
@@ -32,7 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // LastPass adds attributes to <html> before hydration. Keep suppression
     // scoped to this element; mismatches in application children still warn.
-    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={`${montserrat.variable} ${cormorant.variable}`}>
+    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">
       {/* Extensions such as Grammarly add body attributes before hydration.
           Suppress only this element's attribute warning, not child mismatches. */}
       <body suppressHydrationWarning>
