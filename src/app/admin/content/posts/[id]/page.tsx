@@ -25,7 +25,8 @@ export default async function PostEdit({ params }: { params: Promise<{ id: strin
   if (!isNew && !p) notFound();
   const [map, used, pi] = await Promise.all([getMediaMap(), db.selectDistinct({ category: posts.category }).from(posts), getSetting("product_inquiry")]);
   const inquiry = toPostInquiry(p?.inquiry);
-  const showsNow = p ? articleShowsInquiry(p, pi, WELLNESS_CATEGORY) : false;
+  const showsNow = p ? articleShowsInquiry(p, pi) : false;
+  const autoCats = pi.articleCategories.join(", ") || "no categories";
   // Suggestions: the usual categories plus any already in use, so a new one (typed once) is offered next time.
   const categories = Array.from(new Set([...CATEGORIES, ...used.map((r) => r.category)])).filter(Boolean);
   return (
@@ -52,8 +53,8 @@ export default async function PostEdit({ params }: { params: Promise<{ id: strin
             <Link href="/admin/content/posts" style={{ fontSize: 12, color: "#6b7486" }}>← Back to posts</Link>
           </Card>
           <Card title="Product & Design inquiry" sub="“Inspired by what you see?” at the bottom of the article, linking to the Product & Design form">
-            <label className="label label-caps">Show the CTA<select name="inquiryShow" defaultValue={inquiry.show} className="admin-input admin-input-sm"><option value="auto">Automatic (on for {WELLNESS_CATEGORY} articles)</option><option value="on">Always show on this article</option><option value="off">Hide on this article</option></select></label>
-            <span style={{ fontSize: 11, color: "#8c95a8", lineHeight: 1.5 }}>{p?.scope === "caribbean" ? "Never shown on Caribbean Blog posts." : p ? (showsNow ? "Showing on this article now." : "Not showing on this article now.") : "Applies once the article is saved."}{pi.articlesOn ? "" : " The automatic setting is switched off site-wide in Form builder → Product & Design form."}</span>
+            <label className="label label-caps">Show the CTA<select name="inquiryShow" defaultValue={inquiry.show} className="admin-input admin-input-sm"><option value="auto">Automatic (on for {autoCats} articles)</option><option value="on">Always show on this article</option><option value="off">Hide on this article</option></select></label>
+            <span style={{ fontSize: 11, color: "#8c95a8", lineHeight: 1.5 }}>{p ? (showsNow ? "Showing on this article now." : "Not showing on this article now.") : "Applies once the article is saved."} Works in either section, News & Insights or the Caribbean Blog.{pi.articlesOn ? "" : " The automatic setting is switched off site-wide in Form builder → Product & Design form."}</span>
             <label className="label label-caps">Headline<input name="inquiryHeading" defaultValue={inquiry.heading} placeholder={pi.heading} className="admin-input admin-input-sm" /></label>
             <label className="label label-caps">Button text<input name="inquiryButton" defaultValue={inquiry.button} placeholder={pi.button} className="admin-input admin-input-sm" /></label>
             <label className="label label-caps">Featured manufacturer<input name="inquiryManufacturer" defaultValue={inquiry.featuredManufacturer} placeholder="Optional — recorded on every inquiry from this article" className="admin-input admin-input-sm" /></label>

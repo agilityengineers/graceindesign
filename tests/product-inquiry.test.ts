@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   PRODUCT_INQUIRY_DEFAULTS, DEFAULT_INQUIRY_CATEGORIES, PRODUCT_INQUIRY_KIND, LEAD_KIND_LABELS,
   activeCategories, pickCategories, cleanCategories, pickContactMethod, parseRef, formatRef, inquiryHref, videoAnchor,
-  toPostInquiry, articleShowsInquiry, cleanText,
+  toPostInquiry, articleShowsInquiry, serviceShowsInquiry, parseCategoryList, cleanText,
 } from "../src/lib/product-inquiry";
 import { toEpisode, defaultEpisodes, defaultFeaturedEpisode } from "../src/lib/episodes";
 
@@ -49,28 +49,46 @@ test("contact preference must be one of the offered methods", () => {
 });
 
 test("CTA references round-trip and reject anything else", () => {
-  for (const r of ["post:aging-in-place-bathroom-2", "video:12", "video:12:3", "block:7"]) assert.equal(formatRef(parseRef(r)!), r);
+  for (const r of ["post:aging-in-place-bathroom-2", "video:12", "video:12:3", "block:7", "service:aging-in-place"]) assert.equal(formatRef(parseRef(r)!), r);
   assert.deepEqual(parseRef("video:12:0"), { type: "video", blockId: 12, index: 0 });
   assert.deepEqual(parseRef("video:12"), { type: "video", blockId: 12, index: null });
-  for (const bad of ["", "post:", "post:Has-Caps", "post:../etc", "video:x", "video:1:2:3", "block:-1", "page:home", "javascript:alert(1)", 42, null]) assert.equal(parseRef(bad), null, String(bad));
+  for (const bad of ["", "post:", "post:Has-Caps", "post:../etc", "video:x", "video:1:2:3", "block:-1", "service:", "service:Residential", "page:home", "javascript:alert(1)", 42, null]) assert.equal(parseRef(bad), null, String(bad));
   assert.equal(inquiryHref({ type: "post", slug: "lighting-for-older-eyes" }), "/product-inquiry?ref=post%3Alighting-for-older-eyes");
   assert.equal(inquiryHref(null), "/product-inquiry");
   assert.equal(videoAnchor(12, null), "featured-episode");
   assert.equal(videoAnchor(12, 3), "episode-12-3");
 });
 
-test("articles: on for GID's WELLness articles, off on the Caribbean Blog, overridable per article", () => {
-  const on = { articlesOn: true }, off = { articlesOn: false };
+test("articles: automatic for the chosen categories in any section, and every article can switch it on or off", () => {
+  const on = { articlesOn: true, articleCategories: ["WELLness"] }, off = { articlesOn: false, articleCategories: ["WELLness"] };
   const wellness = { scope: "news", category: "WELLness", origin: "written" };
-  assert.equal(articleShowsInquiry(wellness, on, "WELLness"), true);
-  assert.equal(articleShowsInquiry({ ...wellness, category: "wellness " }, on, "WELLness"), true);
-  assert.equal(articleShowsInquiry({ ...wellness, category: "Design" }, on, "WELLness"), false);
-  assert.equal(articleShowsInquiry({ ...wellness, origin: "rss" }, on, "WELLness"), false); // imported reads aren't GID's showcases
-  assert.equal(articleShowsInquiry(wellness, off, "WELLness"), false);
-  assert.equal(articleShowsInquiry({ ...wellness, inquiry: { show: "off" } }, on, "WELLness"), false);
-  assert.equal(articleShowsInquiry({ ...wellness, category: "Design", inquiry: { show: "on" } }, off, "WELLness"), true);
-  // Caribbean Connection is out of scope, whatever the article says.
-  assert.equal(articleShowsInquiry({ ...wellness, scope: "caribbean", inquiry: { show: "on" } }, on, "WELLness"), false);
+  assert.equal(articleShowsInquiry(wellness, on), true);
+  assert.equal(articleShowsInquiry({ ...wellness, category: "wellness " }, on), true);
+  assert.equal(articleShowsInquiry({ ...wellness, category: "Design" }, on), false);
+  assert.equal(articleShowsInquiry({ ...wellness, origin: "rss" }, on), false); // imported reads aren't GID's showcases
+  assert.equal(articleShowsInquiry(wellness, off), false);
+  assert.equal(articleShowsInquiry({ ...wellness, inquiry: { show: "off" } }, on), false);
+  assert.equal(articleShowsInquiry({ ...wellness, category: "Design", inquiry: { show: "on" } }, off), true);
+  // Usable anywhere: the Caribbean Blog follows the same rules, and the automatic categories are the admin's choice.
+  assert.equal(articleShowsInquiry({ ...wellness, scope: "caribbean", category: "Healthy Homes", inquiry: { show: "on" } }, on), true);
+  assert.equal(articleShowsInquiry({ ...wellness, scope: "caribbean" }, on), true);
+  assert.equal(articleShowsInquiry({ ...wellness, category: "Aging In Place" }, { articlesOn: true, articleCategories: ["WELLness", "aging in place"] }), true);
+  assert.equal(articleShowsInquiry(wellness, { articlesOn: true, articleCategories: [] }), false);
+});
+
+test("service pages show the CTA only when switched on", () => {
+  assert.equal(serviceShowsInquiry({}), false);
+  assert.equal(serviceShowsInquiry({ inquiry: {} }), false);
+  assert.equal(serviceShowsInquiry({ inquiry: { show: "auto" } }), false);
+  assert.equal(serviceShowsInquiry({ inquiry: { show: "on" } }), true);
+  assert.equal(serviceShowsInquiry({ inquiry: { show: "off" } }), false);
+});
+
+test("the automatic article categories are typed as a comma-separated list", () => {
+  assert.deepEqual(parseCategoryList(" WELLness, Aging In Place ,wellness,, "), ["WELLness", "Aging In Place"]);
+  assert.deepEqual(parseCategoryList("WELLness\nDesign"), ["WELLness", "Design"]);
+  assert.deepEqual(parseCategoryList(""), []);
+  assert.deepEqual(PRODUCT_INQUIRY_DEFAULTS.articleCategories, ["WELLness"]);
 });
 
 test("article CTA settings are cleaned", () => {

@@ -10,6 +10,8 @@ import { Card } from "@/components/admin/ui";
 import Toast from "@/components/admin/Toast";
 import ContentTabs from "@/components/admin/ContentTabs";
 import { saveService } from "@/lib/actions/content";
+import { toPostInquiry } from "@/lib/product-inquiry";
+import { getSetting } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 const t2 = (rows: [string, string][] | null | undefined) => (rows || []).map((r) => r.join(" | ")).join("\n");
@@ -22,6 +24,8 @@ export default async function ServiceEdit({ params }: { params: Promise<{ id: st
   const [all, pathRows, map] = await Promise.all([db.select().from(services).orderBy(asc(services.sort)), db.select({ id: paths.id, label: paths.label }).from(paths).orderBy(asc(paths.sort)), getMediaMap()]);
   const s = isNew ? null : all.find((x) => x.id === Number(id));
   if (!isNew && !s) notFound();
+  const pi = await getSetting("product_inquiry");
+  const inquiry = toPostInquiry(s?.inquiry);
   const F = ({ label, name, value, span, rows, hint, type = "text" }: { label: string; name: string; value?: string | null; span?: boolean; rows?: number; hint?: string; type?: string }) => (
     <label className="label label-caps" style={{ gridColumn: span ? "1/-1" : undefined }}>{label}{hint && <span style={{ fontWeight: 400, textTransform: "none", letterSpacing: 0, color: "#8c95a8" }}> · {hint}</span>}{rows ? <textarea name={name} rows={rows} defaultValue={value || ""} className="admin-input" /> : <input name={name} type={type} defaultValue={value || ""} className="admin-input admin-input-sm" />}</label>
   );
@@ -61,6 +65,15 @@ export default async function ServiceEdit({ params }: { params: Promise<{ id: st
             <F label="Testimonial quote" name="testimonialQuote" value={s?.testimonialQuote} rows={2} />
             <F label="Testimonial attribution" name="testimonialWho" value={s?.testimonialWho} />
           </div>
+        </Card>
+        <Card title="Product & Design inquiry" sub="“Inspired by what you see?” just above the consultation form, linking to the Product & Design form">
+          <div className="g2" style={{ gap: 12 }}>
+            <label className="label label-caps">Show the CTA<select name="inquiryShow" defaultValue={inquiry.show === "on" ? "on" : "off"} className="admin-input admin-input-sm"><option value="off">Off</option><option value="on">Show on this service page</option></select></label>
+            <label className="label label-caps">Featured manufacturer<input name="inquiryManufacturer" defaultValue={inquiry.featuredManufacturer} placeholder="Optional — attached to every inquiry from this page" className="admin-input admin-input-sm" /></label>
+            <label className="label label-caps">Headline<input name="inquiryHeading" defaultValue={inquiry.heading} placeholder={pi.heading} className="admin-input admin-input-sm" /></label>
+            <label className="label label-caps">Button text<input name="inquiryButton" defaultValue={inquiry.button} placeholder={pi.button} className="admin-input admin-input-sm" /></label>
+          </div>
+          <span style={{ fontSize: 11, color: "#8c95a8", lineHeight: 1.5 }}>Leave the headline and button blank to use the site-wide wording (Form builder → Product &amp; Design form). The consultation form stays below it.</span>
         </Card>
         <Card title="Images & SEO">
           <div className="g2" style={{ gap: 12 }}>

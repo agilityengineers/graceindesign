@@ -7,7 +7,7 @@ import { audit } from "@/lib/server/audit";
 import { adminAction, backTo } from "./_util";
 import { str, strOrNull, parseNum, bool, slugify } from "@/lib/utils";
 import { getSetting, setSetting } from "@/lib/server/settings";
-import { cleanCategories, PRODUCT_INQUIRY_DEFAULTS as PI } from "@/lib/product-inquiry";
+import { cleanCategories, parseCategoryList, PRODUCT_INQUIRY_DEFAULTS as PI } from "@/lib/product-inquiry";
 
 const TYPES = ["text", "email", "phone", "select", "multiselect", "yesno", "textarea", "upload", "date", "address", "consent"];
 const STEPS = ["path", "project", "contact", "schedule", "review"];
@@ -98,11 +98,11 @@ export async function saveProductInquirySettings(formData: FormData) {
     await setSetting("product_inquiry", {
       ...cur,
       heading: t("heading", 160, PI.heading), description: t("description", 600, PI.description), button: t("button", 80, PI.button),
-      videoLink: t("videoLink", 80, PI.videoLink), videoLinksOn: bool(formData.get("videoLinksOn")), articlesOn: bool(formData.get("articlesOn")),
+      videoLink: t("videoLink", 80, PI.videoLink), videoLinksOn: bool(formData.get("videoLinksOn")), articlesOn: bool(formData.get("articlesOn")), articleCategories: parseCategoryList(str(formData.get("articleCategories"))),
       formHeading: t("formHeading", 160, PI.formHeading), submitLabel: t("submitLabel", 60, PI.submitLabel), categories,
       emailTeam: bool(formData.get("emailTeam")), slackTeam: bool(formData.get("slackTeam")), smsTeam: bool(formData.get("smsTeam")), confirmVisitor: bool(formData.get("confirmVisitor")),
     });
     return "product_inquiry";
-  }, { back: "/admin/forms/product-inquiry", ok: "Product & Design form saved", entityId: (k) => k, revalidate: ["/admin/forms/product-inquiry", "/product-inquiry", "/healthy-home-resources", "/news"] });
+  }, { back: "/admin/forms/product-inquiry", ok: "Product & Design form saved", entityId: (k) => k, revalidate: ["/admin/forms/product-inquiry", "/product-inquiry", "/healthy-home-resources", "/news", "/services", "/caribbean-connection"] });
 }
 function tryParse(v: string): unknown { try { return JSON.parse(v); } catch { return []; } }

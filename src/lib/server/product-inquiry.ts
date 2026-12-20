@@ -9,14 +9,14 @@
  * deliberately left out: this is a request for product information, not a booking.
  */
 import { and, eq } from "drizzle-orm";
-import { db, leads, leadActivity, pageBlocks, pages, posts } from "@/lib/db";
+import { db, leads, leadActivity, pageBlocks, pages, posts, services } from "@/lib/db";
+import { serviceHref } from "@/lib/data/site";
 import { getSetting } from "@/lib/server/settings";
 import { sendEmail } from "@/lib/server/outbox";
 import { emitEvent } from "@/lib/server/webhooks";
 import { notifyTeam, describeNotice } from "@/lib/server/notify";
 import { publicLead } from "@/lib/server/consult";
 import { featuredEpisodeOf, carouselEpisodesOf, type Episode } from "@/lib/episodes";
-import { WELLNESS_CATEGORY } from "@/lib/wellness";
 import {
   PRODUCT_INQUIRY_KIND, PRODUCT_INQUIRY_LABEL, activeCategories, pickCategories, pickContactMethod, cleanText,
   parseRef, formatRef, toPostInquiry, videoAnchor,
@@ -25,7 +25,7 @@ import {
 /** What a CTA reference points at, read from published content. */
 export type InquirySource = {
   ref: string;
-  kind: "video" | "article" | "page";
+  kind: "video" | "article" | "page" | "service";
   /** The video, article or CTA title recorded on the lead (`leads.source_title`). */
   title: string;
   /** Groups leads on the dashboard's source filter (`leads.source_label`), e.g. "Home Health Series" or "WELLness articles". */
@@ -49,10 +49,16 @@ export async function resolveInquirySource(raw: unknown): Promise<InquirySource 
   const ref = formatRef(r);
   if (r.type === "post") {
     const p = await db.query.posts.findFirst({ where: and(eq(posts.slug, r.slug), eq(posts.status, "published")) });
-    // The Caribbean Blog is out of scope for Product & Design inquiries.
-    if (!p || p.scope !== "news") return null;
-    const isWellness = p.category.trim().toLowerCase() === WELLNESS_CATEGORY.toLowerCase();
-    return { ref, kind: "article", title: p.title, pageLabel: isWellness ? "WELLness articles" : "News & Insights", url: `/news/${p.slug}`, manufacturer: toPostInquiry(p.inquiry).featuredManufacturer || "" };
+    if (!p) return null;
+    // Grouped by section and category on the Leads source filter, e.g. "WELLness articles" or "Caribbean Blog".
+    const pageLabel = p.scope === "caribbean" ? "Caribbean Blog" : p.category.trim() ? `${p.category.trim()} articles` : "News & Insights";
+    return { ref, kind: "article", title: p.title, pageLabel, url: `/news/${p.slug}`, manufacturer: toPostInquiry(p.inquiry).featuredManufacturer || "" };
+  }
+  if (r.type === "service") {
+    const svc = await db.query.services.findFirst({ where: and(eq(services.slug, r.slug), eq(services.status, "published")) });
+    if (!svc) return null;
+    const parent = svc.parentId ? await db.query.services.findFirst({ where: eq(services.id, svc.parentId) }) : null;
+    return { ref, kind: "service", title: svc.title, pageLabel: "Services", url: serviceHref(svc.slug, parent?.slug), manufacturer: toPostInquiry(svc.inquiry).featuredManufacturer || "" };
   }
   const block = await db.query.pageBlocks.findFirst({ where: eq(pageBlocks.id, r.blockId) });
   if (!block || !block.visible) return null;

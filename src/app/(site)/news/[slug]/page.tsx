@@ -7,15 +7,14 @@ import { getPost, getPublishedPosts } from "@/lib/data/site";
 import { InquiryCta } from "@/components/site/ProductInquiryCta";
 import { getSetting } from "@/lib/server/settings";
 import { articleShowsInquiry, toPostInquiry } from "@/lib/product-inquiry";
-import { WELLNESS_CATEGORY } from "@/lib/wellness";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> { const { slug } = await params; const p = await getPost(slug); return p ? { title: p.title, description: p.excerpt || undefined, openGraph: { images: p.imageUrl ? [p.imageUrl] : [] }, alternates: { canonical: `/news/${p.slug}` } } : {}; }
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params; const p = await getPost(slug); if (!p) notFound();
   const [morePosts, pi] = await Promise.all([getPublishedPosts(p.scope as "news" | "caribbean", 4), getSetting("product_inquiry")]);
   const more = morePosts.filter((x) => x.id !== p.id).slice(0, 3);
-  // Product & Design inquiry CTA: on for WELLness articles unless this article turns it off; never on the Caribbean Blog.
-  const inquiry = articleShowsInquiry(p, pi, WELLNESS_CATEGORY) ? toPostInquiry(p.inquiry) : null;
+  // Product & Design inquiry CTA, in either section: automatic for the admin's chosen categories (WELLness by default), and each article can turn it on or off.
+  const inquiry = articleShowsInquiry(p, pi) ? toPostInquiry(p.inquiry) : null;
   return (
     <SiteFrame label={p.scope === "caribbean" ? "Caribbean Connection" : "News & Insights"} active={p.scope === "caribbean" ? "caribbean" : "news"} sourceKey={p.scope === "caribbean" ? "caribbean" : "general"}>
       <article className="gx" style={{ paddingTop: 72, paddingBottom: 104, maxWidth: 900 }}>

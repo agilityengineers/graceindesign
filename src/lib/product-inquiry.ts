@@ -1,6 +1,8 @@
 /**
- * Product & Design inquiries: the "Inspired by what you see?" call to action under Home Health Series videos and
- * WELLness articles, and the one master form every CTA leads to (/product-inquiry).
+ * Product & Design inquiries: the "Inspired by what you see?" call to action and the one master form every CTA leads
+ * to (/product-inquiry). The CTA can go anywhere on the site: under Home Health Series videos (on by default), at the
+ * bottom of any article in any section (automatic for the categories chosen in the admin, WELLness by default), on any
+ * service page, and as a block on any CMS page, Caribbean Connection included.
  *
  * Plain rules and defaults shared by the site, the admin and the server. Keep this file free of database imports so
  * client components can use it.
@@ -29,8 +31,10 @@ export type ProductInquirySettings = {
   videoLink: string;
   /** Show that link under Home Health Series videos at all (each episode can also hide its own). */
   videoLinksOn: boolean;
-  /** Show the CTA at the bottom of WELLness articles unless an article turns it off. */
+  /** Show the CTA automatically at the bottom of articles in `articleCategories` (any section) unless an article turns it off. */
   articlesOn: boolean;
+  /** Article categories that get the CTA automatically. Any other article (Caribbean Blog included) can switch it on itself. */
+  articleCategories: string[];
   /** The master form's question and the choices offered, in order. Hidden ones stay on old leads but aren't offered. */
   formHeading: string;
   submitLabel: string;
@@ -63,6 +67,7 @@ export const PRODUCT_INQUIRY_DEFAULTS: ProductInquirySettings = {
   videoLink: "Request product & design information",
   videoLinksOn: true,
   articlesOn: true,
+  articleCategories: ["WELLness"],
   formHeading: "What would you like more information on?",
   submitLabel: "Connect with GID",
   categories: DEFAULT_INQUIRY_CATEGORIES.map((label) => ({ label, active: true })),
@@ -117,15 +122,18 @@ export function pickContactMethod(v: unknown): string | null {
  * - `video:<blockId>`           the featured Home Health Series episode in that block
  * - `video:<blockId>:<index>`   card `index` (0-based) in a Home Health Series episode carousel block
  * - `block:<blockId>`           a Product & Design inquiry CTA block placed on a page
+ * - `service:<slug>`            the CTA on a service page
  */
 export type InquiryRef =
   | { type: "post"; slug: string }
   | { type: "video"; blockId: number; index: number | null }
-  | { type: "block"; blockId: number };
+  | { type: "block"; blockId: number }
+  | { type: "service"; slug: string };
 
 export function formatRef(r: InquiryRef): string {
   if (r.type === "post") return `post:${r.slug}`;
   if (r.type === "video") return r.index == null ? `video:${r.blockId}` : `video:${r.blockId}:${r.index}`;
+  if (r.type === "service") return `service:${r.slug}`;
   return `block:${r.blockId}`;
 }
 
@@ -137,6 +145,8 @@ export function parseRef(v: unknown): InquiryRef | null {
   if (m) return { type: "video", blockId: Number(m[1]), index: m[2] == null ? null : Number(m[2]) };
   m = /^block:(\d{1,9})$/.exec(v);
   if (m) return { type: "block", blockId: Number(m[1]) };
+  m = /^service:([a-z0-9][a-z0-9-]{0,180})$/.exec(v);
+  if (m) return { type: "service", slug: m[1] };
   return null;
 }
 
@@ -150,10 +160,14 @@ export function videoAnchor(blockId: number, index: number | null): string {
   return index == null ? "featured-episode" : `episode-${blockId}-${index}`;
 }
 
-// ---- Articles ------------------------------------------------------------------------------------------------------
+// ---- Articles and service pages ------------------------------------------------------------------------------------
 
-/** The CTA settings an article can carry (posts.inquiry). `show`: auto = on for WELLness articles; on / off force it. */
+/**
+ * The CTA settings an article (posts.inquiry) or a service page (services.inquiry) carries. `show`: on / off force it;
+ * auto = the site-wide rule (articles: on for the automatic categories; service pages: off).
+ */
 export type PostInquiry = { show?: "auto" | "on" | "off"; heading?: string; button?: string; featuredManufacturer?: string };
+export type ServiceInquiry = PostInquiry;
 
 export function toPostInquiry(v: unknown): PostInquiry {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -163,16 +177,29 @@ export function toPostInquiry(v: unknown): PostInquiry {
 }
 
 /**
- * Whether an article shows the Product & Design CTA. Never on the Caribbean Blog. Otherwise an article's own on/off
- * wins; "automatic" means on for GID's own WELLness articles (category "WELLness", not RSS imports) while the
- * site-wide switch is on.
+ * Whether an article shows the Product & Design CTA, in any section (News & Insights or the Caribbean Blog). The
+ * article's own on/off wins; "automatic" means on for GID's own articles (not RSS imports) whose category is one of the
+ * admin's automatic categories, while the site-wide switch is on.
  */
-export function articleShowsInquiry(post: { scope: string; category: string; origin: string; inquiry?: unknown }, s: Pick<ProductInquirySettings, "articlesOn">, wellnessCategory: string): boolean {
-  if (post.scope !== "news") return false;
+export function articleShowsInquiry(post: { category: string; origin: string; inquiry?: unknown }, s: Pick<ProductInquirySettings, "articlesOn" | "articleCategories">): boolean {
   const { show } = toPostInquiry(post.inquiry);
   if (show === "on") return true;
   if (show === "off") return false;
-  return s.articlesOn && post.origin !== "rss" && post.category.trim().toLowerCase() === wellnessCategory.toLowerCase();
+  const auto = new Set((Array.isArray(s.articleCategories) ? s.articleCategories : []).map((c) => String(c).trim().toLowerCase()).filter(Boolean));
+  return s.articlesOn && post.origin !== "rss" && auto.has(post.category.trim().toLowerCase());
+}
+
+/** Whether a service page shows the CTA: only when its own setting says so (the consultation form stays the main ask). */
+export function serviceShowsInquiry(svc: { inquiry?: unknown }): boolean {
+  return toPostInquiry(svc.inquiry).show === "on";
+}
+
+/** "WELLness, Aging In Place" → ["WELLness", "Aging In Place"]: trimmed, unique (case-insensitive), at most 20. */
+export function parseCategoryList(v: unknown): string[] {
+  const parts = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,\n]/) : [];
+  const out: string[] = []; const seen = new Set<string>();
+  for (const p of parts) { const c = String(p).replace(/\s+/g, " ").trim().slice(0, 80); if (c && !seen.has(c.toLowerCase())) { seen.add(c.toLowerCase()); out.push(c); } }
+  return out.slice(0, 20);
 }
 
 /** Keep a visitor-typed value short and single-spaced (multi-line fields keep their line breaks). */

@@ -18,15 +18,15 @@ export const metadata: Metadata = {
 
 /**
  * The master Product & Design inquiry form. Every "Inspired by what you see?" CTA links here with `?ref=` naming the
- * video, article or page it sits under; the reference is looked up in the CMS (src/lib/server/product-inquiry.ts), so
+ * video, article, service page or page it sits under; the reference is looked up in the CMS (src/lib/server/product-inquiry.ts), so
  * the page can say what the visitor is asking about and offer a way straight back to it.
  */
 export default async function ProductInquiryPage({ searchParams }: { searchParams: Promise<{ ref?: string | string[] }> }) {
   const sp = await searchParams;
   const ref = typeof sp.ref === "string" ? sp.ref : null;
   const [source, s] = await Promise.all([resolveInquirySource(ref), getSetting("product_inquiry")]);
-  const back = source ? { href: source.url, label: source.kind === "video" ? "Back to the video" : source.kind === "article" ? "Back to the article" : `Back to ${source.pageLabel}` } : null;
-  const active = source?.kind === "video" ? "hbd" : source?.kind === "article" ? "news" : "none";
+  const back = source ? { href: source.url, label: source.kind === "video" ? "Back to the video" : source.kind === "article" ? "Back to the article" : `Back to ${source.kind === "service" ? source.title : source.pageLabel}` } : null;
+  const active = source?.kind === "video" ? "hbd" : source?.kind === "article" ? (source.pageLabel === "Caribbean Blog" ? "caribbean" : "news") : source?.kind === "service" ? "services" : "none";
   return (
     <SiteFrame label="Product & Design Information" active={active}>
       <section className="gx" style={{ paddingTop: 56, paddingBottom: 104 }}>

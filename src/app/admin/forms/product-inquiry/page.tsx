@@ -10,7 +10,6 @@ import FormTabs from "@/components/admin/FormTabs";
 import InquiryCategoriesEditor from "@/components/admin/InquiryCategoriesEditor";
 import { saveProductInquirySettings } from "@/lib/actions/forms";
 import { PRODUCT_INQUIRY_KIND } from "@/lib/product-inquiry";
-import { WELLNESS_CATEGORY } from "@/lib/wellness";
 import { slackConfigured } from "@/lib/server/slack";
 
 export const metadata = { title: "Product & Design form" };
@@ -55,9 +54,12 @@ export default async function ProductInquiryAdmin() {
           <Card title="Where the CTA shows">
             <label style={row}>Link under every Home Health Series video<input type="checkbox" name="videoLinksOn" defaultChecked={s.videoLinksOn} /></label>
             <span style={hint}>To hide it on one video, or to set that video&rsquo;s featured manufacturer, open the episode in <Link href="/admin/content?page=home-health" className="link-btn">Content → Home Health Series</Link> and use “Hide product link” / “Featured manufacturer”.</span>
-            <label style={row}>CTA at the bottom of {WELLNESS_CATEGORY} articles<input type="checkbox" name="articlesOn" defaultChecked={s.articlesOn} /></label>
-            <span style={hint}>Each article can turn it off (or on), change its headline and button, and set a featured manufacturer in <Link href="/admin/content/posts" className="link-btn">Content → Posts</Link>. Never shown on Caribbean Blog posts.</span>
-            <span style={hint}>Anywhere else: add a “Product &amp; Design inquiry CTA” block to a page in Content → Pages, and use Show/Hide to switch it on or off.</span>
+            <label style={row}>CTA at the bottom of articles in these categories<input type="checkbox" name="articlesOn" defaultChecked={s.articlesOn} /></label>
+            <input name="articleCategories" defaultValue={s.articleCategories.join(", ")} placeholder="e.g. WELLness, Aging In Place" className="admin-input admin-input-sm" aria-label="Article categories that show the CTA automatically" />
+            <span style={hint}>Comma-separated; works in News &amp; Insights and the Caribbean Blog. Any other article can switch it on (or off), change its headline and button, and set a featured manufacturer in <Link href="/admin/content/posts" className="link-btn">Content → Posts</Link>.</span>
+            <span style={{ ...hint, color: "#4b5569" }}><strong>It can go anywhere:</strong></span>
+            <span style={hint}>• <strong>Any page</strong> (Home, Healthy Home Resources, Caribbean Connection, AIP Products, custom pages…): add a “Product &amp; Design inquiry CTA” block in <Link href="/admin/content" className="link-btn">Content → Pages</Link>; Show/Hide switches it on or off.</span>
+            <span style={hint}>• <strong>Any service page</strong>: switch it on in <Link href="/admin/content/services" className="link-btn">Content → Services</Link> → the service → Product &amp; Design inquiry. It sits just above the consultation form.</span>
           </Card>
           <Card title="Notifications" sub="Who hears about a new inquiry">
             <label style={row}>Email the sales inbox<input type="checkbox" name="emailTeam" defaultChecked={s.emailTeam} /></label>

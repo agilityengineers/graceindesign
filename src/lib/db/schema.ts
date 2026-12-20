@@ -7,7 +7,7 @@ import {
   pgTable, pgEnum, serial, text, integer, boolean, timestamp, jsonb, numeric, date, index, unique, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { PostInquiry } from "@/lib/product-inquiry";
+import type { PostInquiry, ServiceInquiry } from "@/lib/product-inquiry";
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -437,6 +437,8 @@ export const services = pgTable("services", {
   status: contentStatusEnum("status").notNull().default("published"),
   seoTitle: text("seo_title"),
   seoDescription: text("seo_description"),
+  /** Product & Design inquiry CTA above the consultation form: show (auto = off | on | off), heading/button overrides, featured manufacturer. */
+  inquiry: jsonb("inquiry").$type<ServiceInquiry>().notNull().default(sql`'{}'::jsonb`),
   ...timestamps,
 });
 
