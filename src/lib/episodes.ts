@@ -5,12 +5,16 @@ import { fmtDate } from "@/lib/utils";
  * A Home Health Series episode as the page blocks store it. `img` is the poster (thumbnail) and `video` the
  * uploaded file's link from the media library (or an upload made right in the block editor). With no video,
  * the card shows its poster and play badge as before.
+ *
+ * Under each video sits the Product & Design inquiry link (src/lib/product-inquiry.ts). It is on by default, so the flag
+ * is the opposite, `hideProductLink`: a new episode added in the block editor starts with it unticked. The featured
+ * manufacturer is recorded on every inquiry that starts from this video.
  */
-export type Episode = { num: string; room: string; title: string; desc: string; len: string; date: string; img: string; video: string };
+export type Episode = { num: string; room: string; title: string; desc: string; len: string; date: string; img: string; video: string; hideProductLink: boolean; featuredManufacturer: string };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const seedDate = (daysAgo: number) => fmtDate(new Date(Date.now() - daysAgo * 86400000), { month: "short", day: "numeric", year: "numeric" });
-const fromSeed = (e: (typeof EPISODES)[number]): Episode => ({ num: e.num, room: e.room, title: e.title, desc: e.desc, len: e.len, date: seedDate(e.date), img: e.img, video: "" });
+const fromSeed = (e: (typeof EPISODES)[number]): Episode => ({ num: e.num, room: e.room, title: e.title, desc: e.desc, len: e.len, date: seedDate(e.date), img: e.img, video: "", hideProductLink: false, featuredManufacturer: "" });
 
 /** The starter episodes, used until the admin saves their own. */
 export function defaultFeaturedEpisode(): Episode { return fromSeed(EPISODES.find((e) => e.featured) || EPISODES[0]); }
@@ -19,7 +23,7 @@ export function defaultEpisodes(): Episode[] { return EPISODES.filter((e) => !e.
 export function toEpisode(v: unknown): Episode | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
-  const e: Episode = { num: str(o.num), room: str(o.room), title: str(o.title), desc: str(o.desc), len: str(o.len), date: str(o.date), img: str(o.img), video: str(o.video) };
+  const e: Episode = { num: str(o.num), room: str(o.room), title: str(o.title), desc: str(o.desc), len: str(o.len), date: str(o.date), img: str(o.img), video: str(o.video), hideProductLink: o.hideProductLink === true, featuredManufacturer: str(o.featuredManufacturer).trim() };
   return e.title || e.video || e.img ? e : null;
 }
 /** The featured episode a `featured_episode` block shows: its own `episode`, else the starter. */

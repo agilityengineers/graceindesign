@@ -6,9 +6,12 @@ import { StagePill, Avatar } from "./ui";
 import { moveLeadStage } from "@/lib/actions/leads";
 import { relativeDay } from "@/lib/utils";
 import type { LeadStage, LeadStageDef } from "@/lib/db/constants";
+import { LEAD_KIND_LABELS, PRODUCT_INQUIRY_KIND, type LeadKind } from "@/lib/product-inquiry";
 
-type Row = { id: number; name: string; email: string; phone: string; source: string; stage: LeadStage; owner: string; createdAt: string; stageChangedAt: string; followUpAt: string | null; tags: string[]; converted: boolean };
-export default function LeadsView({ rows, sources, currentSource, view, stages, archived, q, canEditColumns }: { rows: Row[]; sources: string[]; currentSource: string; view: "table" | "board"; stages: LeadStageDef[]; archived: boolean; q: string; canEditColumns?: boolean }) {
+type Row = { id: number; name: string; email: string; phone: string; source: string; stage: LeadStage; owner: string; createdAt: string; stageChangedAt: string; followUpAt: string | null; tags: string[]; converted: boolean; kind: string; sourceTitle: string };
+/** The Product & Design badge on table rows and board cards. */
+const KindTag = () => <span className="tag" style={{ marginLeft: 8, background: "#e9e4fb", color: "#4a2fa3" }}>Product &amp; Design</span>;
+export default function LeadsView({ rows, sources, currentSource, view, stages, archived, q, canEditColumns, type = "" }: { rows: Row[]; sources: string[]; currentSource: string; view: "table" | "board"; stages: LeadStageDef[]; archived: boolean; q: string; canEditColumns?: boolean; type?: string }) {
   const router = useRouter(); const sp = useSearchParams();
   const [local, setLocal] = useState(rows);
   const [dragId, setDragId] = useState<number | null>(null);
@@ -28,9 +31,10 @@ export default function LeadsView({ rows, sources, currentSource, view, stages, 
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{sources.map((s) => <button key={s} type="button" className={`pill${currentSource === s ? " is-on" : ""}`} onClick={() => setParam("source", s)}>{s}</button>)}</div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <input defaultValue={q} placeholder="Filter by name, email, phone…" className="admin-input" style={{ width: 220 }} onKeyDown={(e) => { if (e.key === "Enter") setParam("q", (e.target as HTMLInputElement).value); }} />
+        <select value={type} onChange={(e) => setParam("type", e.target.value || null)} className="admin-input" style={{ width: 190 }} aria-label="Lead type"><option value="">All lead types</option>{(Object.keys(LEAD_KIND_LABELS) as LeadKind[]).map((k) => <option key={k} value={k}>{LEAD_KIND_LABELS[k]}</option>)}</select>
+        <input defaultValue={q} placeholder="Filter by name, email, phone, video…" className="admin-input" style={{ width: 220 }} onKeyDown={(e) => { if (e.key === "Enter") setParam("q", (e.target as HTMLInputElement).value); }} />
         <label style={{ fontSize: 12, color: "#6b7486", display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={archived} onChange={(e) => setParam("archived", e.target.checked ? "1" : null)} />Archived</label>
-        <a href={`/api/admin/export/leads.csv${currentSource !== "All" ? `?source=${encodeURIComponent(currentSource)}` : ""}`} className="btn btn-ghost btn-sm" style={{ height: 40, borderRadius: 10 }}>Export CSV</a>
+        <a href={`/api/admin/export/leads.csv?${new URLSearchParams({ ...(currentSource !== "All" ? { source: currentSource } : {}), ...(type ? { type } : {}) })}`} className="btn btn-ghost btn-sm" style={{ height: 40, borderRadius: 10 }}>Export CSV</a>
         <div className="seg"><button type="button" className={view === "table" ? "is-on" : ""} onClick={() => setParam("view", null)}>Table</button><button type="button" className={view === "board" ? "is-on" : ""} onClick={() => setParam("view", "board")}>Board</button></div>
       </div>
     </div>
@@ -39,8 +43,8 @@ export default function LeadsView({ rows, sources, currentSource, view, stages, 
         <div className="th" style={{ display: "grid", gridTemplateColumns: "1.6fr 1.4fr 1fr 1fr .9fr .8fr", gap: 16, padding: "12px 20px", borderBottom: "1px solid #eef0f4" }}><span>Lead</span><span>Source page</span><span>Stage</span><span>Owner</span><span>Received</span><span>Follow-up</span></div>
         {local.map((l) => (
           <button type="button" key={l.id} onClick={() => open(l.id)} className="row-hover" style={{ display: "grid", gridTemplateColumns: "1.6fr 1.4fr 1fr 1fr .9fr .8fr", gap: 16, alignItems: "center", padding: "14px 20px", borderBottom: "1px solid #f2f4f7", background: sp.get("open") === String(l.id) ? "#f2f8fd" : "#fff", color: "#1a2238", fontSize: 13, width: "100%", textAlign: "left", border: 0, borderBottomWidth: 1, cursor: "pointer", font: "inherit" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}><Avatar name={l.name} /><div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><span style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.name}{l.converted && <span className="tag" style={{ marginLeft: 8, background: "#dcefe4", color: "#1f6b3f" }}>Project</span>}</span><span style={{ fontSize: 12, color: "#6b7486", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.email}</span></div></div>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#4b5569" }}><span style={{ width: 6, height: 6, borderRadius: "50%", background: "#6cb6e6" }} />{l.source}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}><Avatar name={l.name} /><div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><span style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.name}{l.kind === PRODUCT_INQUIRY_KIND && <KindTag />}{l.converted && <span className="tag" style={{ marginLeft: 8, background: "#dcefe4", color: "#1f6b3f" }}>Project</span>}</span><span style={{ fontSize: 12, color: "#6b7486", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.email}</span></div></div>
+            <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#4b5569" }}><span style={{ width: 6, height: 6, borderRadius: "50%", background: l.kind === PRODUCT_INQUIRY_KIND ? "#4a2fa3" : "#6cb6e6", flex: "none" }} />{l.source}</span>{l.sourceTitle && <span style={{ fontSize: 11, color: "#8c95a8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={l.sourceTitle}>{l.sourceTitle}</span>}</span>
             <span><StagePill stage={l.stage} def={byKey.get(l.stage)} /></span>
             <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}><Avatar name={l.owner} size={24} dark />{l.owner}</span>
             <span style={{ fontSize: 12, color: "#6b7486" }}>{relativeDay(l.createdAt)}</span>
@@ -58,7 +62,8 @@ export default function LeadsView({ rows, sources, currentSource, view, stages, 
             {cards.map((l) => (
               <div key={l.id} role="button" tabIndex={0} draggable className={`kanban-card${dragId === l.id ? " is-dragging" : ""}`} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(l.id)); setDragId(l.id); }} onDragEnd={() => { justDragged.current = true; setTimeout(() => { justDragged.current = false; }, 0); setDragId(null); setOver(null); }} onClick={() => open(l.id)} onKeyDown={(e) => { if (e.key === "Enter") open(l.id); }}>
                 <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>{l.name}</span>
-                <span style={{ fontSize: 11, color: "#6b7486", lineHeight: 1.4 }}>{l.source}</span>
+                <span style={{ fontSize: 11, color: "#6b7486", lineHeight: 1.4 }}>{l.source}{l.sourceTitle ? ` · ${l.sourceTitle}` : ""}</span>
+                {l.kind === PRODUCT_INQUIRY_KIND && <span className="tag" style={{ alignSelf: "flex-start", background: "#e9e4fb", color: "#4a2fa3" }}>Product &amp; Design</span>}
                 {(() => { const left = daysLeft(l); return left == null ? null : <span style={{ fontSize: 11, color: "#9a3c1e", fontWeight: 600 }}>{left === 0 ? "Deletes at the next cleanup" : `Deletes in ${left} day${left === 1 ? "" : "s"}`}</span>; })()}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}><span style={{ fontSize: 11, color: "#6b7486" }}>{relativeDay(l.createdAt)}</span><Avatar name={l.owner} size={22} dark /></div>
               </div>))}

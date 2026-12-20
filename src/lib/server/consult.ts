@@ -159,5 +159,5 @@ export async function submitConsultation(input: ConsultSubmission, meta: { ip?: 
 }
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : Array.isArray(v) ? v.join(", ") : null);
-export function publicLead(l: typeof leads.$inferSelect) { return { id: l.id, name: l.name, email: l.email, phone: l.phone, stage: l.stage, sourcePage: l.sourcePage, sourceLabel: l.sourceLabel, pathId: l.pathId, budget: l.budget, timeline: l.timeline, tags: l.tags, createdAt: l.createdAt }; }
+export function publicLead(l: typeof leads.$inferSelect) { return { id: l.id, name: l.name, email: l.email, phone: l.phone, stage: l.stage, sourcePage: l.sourcePage, sourceLabel: l.sourceLabel, pathId: l.pathId, budget: l.budget, timeline: l.timeline, tags: l.tags, kind: l.kind, createdAt: l.createdAt }; }
 export { users, inArray };

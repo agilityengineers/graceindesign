@@ -5,6 +5,9 @@ import BeforeAfter from "./BeforeAfter";
 import ServiceLeadForm from "./ServiceLeadForm";
 import { ConsultButton } from "./ConsultContext";
 import { Star, Check } from "@/components/ui/Icons";
+import { InquiryCta } from "./ProductInquiryCta";
+import { getSetting } from "@/lib/server/settings";
+import { serviceShowsInquiry, toPostInquiry } from "@/lib/product-inquiry";
 import { serviceHref } from "@/lib/data/site";
 import { db, formFields } from "@/lib/db";
 import { and, asc, eq } from "drizzle-orm";
@@ -26,6 +29,8 @@ export default async function ServiceLanding({ s, all, heroStyle }: { s: Svc; al
   const hasBA = !!s.beforeAfter;
   const sourceKey = slug;
   const tiers = s.tiers || [];
+  // Product & Design inquiry CTA, just above the consultation form, when this service switches it on (Content → Services).
+  const inquiry = serviceShowsInquiry(s) ? { own: toPostInquiry(s.inquiry), site: await getSetting("product_inquiry") } : null;
   return (<>
     {heroStyle === "cinematic" ? (
       <>
@@ -88,6 +93,7 @@ export default async function ServiceLanding({ s, all, heroStyle }: { s: Svc; al
       <div style={{ padding: 36, borderRadius: 18, border: "1px solid #e9ecf1", background: "#f7f8fa", display: "flex", flexDirection: "column", gap: 12 }}><span className="eyebrow" style={{ color: "#6b7486", letterSpacing: ".16em" }}>Or, without a guide…</span><p className="display" style={{ fontSize: 28, lineHeight: 1.3 }}>{s.failure}</p></div>
     </section>
 
+    {inquiry && <InquiryCta heading={inquiry.own.heading || inquiry.site.heading} description={inquiry.site.description} button={inquiry.own.button || inquiry.site.button} inquiryRef={{ type: "service", slug }} />}
     <section id="lead-form" className="mx-gx g2 g2-stack-md panel" style={{ marginBottom: 104, padding: 72, borderRadius: 24, background: "#e6f3fc", gridTemplateColumns: "minmax(0,1fr) minmax(0,1.1fr)", gap: 64, alignItems: "start" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
         <span className="eyebrow">Take the first step</span><h2 className="h2">Tell us about your project</h2>

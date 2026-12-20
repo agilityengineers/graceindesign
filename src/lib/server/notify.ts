@@ -13,7 +13,8 @@ import { createCftLaunchLink } from "@/lib/server/cft-links";
 import { normalizePhone } from "@/lib/server/outbox-phone";
 import { redactAuthUrls } from "./log-redaction.mjs";
 
-export type TeamNoticeKind = "lead" | "cc_submission" | "subscriber" | "cft_event";
+/** `product_inquiry`: the Product & Design master form (src/lib/server/product-inquiry.ts), with its own switches in Form builder → Product & Design form. */
+export type TeamNoticeKind = "lead" | "product_inquiry" | "cc_submission" | "subscriber" | "cft_event";
 
 export type TeamNotice = {
   kind: TeamNoticeKind;
@@ -40,25 +41,27 @@ export async function notifyTeam(n: TeamNotice): Promise<TeamNoticeResult> {
   const out: TeamNoticeResult = { email: false, slack: false, sms: false, cftLink: null, errors: [] };
   let linkExpiresAt: Date | undefined;
   const s = await getSetting("notifications");
+  const pi = n.kind === "product_inquiry" ? await getSetting("product_inquiry") : null;
   const adminUrl = n.adminPath ? `${env.baseUrl}${n.adminPath}` : `${env.baseUrl}/admin`;
   // Sign-ups and CFT events are Slack-only: an email per newsletter subscriber would just be inbox noise.
-  const wantEmail = n.kind === "lead" ? s.emailAdminOnNewLead : n.kind === "cc_submission";
-  const wantSlack = n.kind === "lead" ? s.slackOnNewLead : n.kind === "cft_event" ? s.slackOnCftEvents : s.slackOnOtherForms;
+  const wantEmail = pi ? pi.emailTeam : n.kind === "lead" ? s.emailAdminOnNewLead : n.kind === "cc_submission";
+  const wantSlack = pi ? pi.slackTeam : n.kind === "lead" ? s.slackOnNewLead : n.kind === "cft_event" ? s.slackOnCftEvents : s.slackOnOtherForms;
   const phone = normalizePhone(s.adminPhone || env.adminNotifyPhone);
-  const wantSms = n.kind === "lead" && s.smsAdminOnNewLead && Boolean(phone) && Boolean(n.sms);
+  const wantSms = (pi ? pi.smsTeam : n.kind === "lead" && s.smsAdminOnNewLead) && Boolean(phone) && Boolean(n.sms);
 
   // The auto sign-in link is only minted when someone will actually receive it.
   const needLink = Boolean(env.cft.url) && (wantSms || (wantSlack && s.cftLinkInSlack && slackConfigured()));
   if (needLink) {
     try {
-      const link = await createCftLaunchLink({ target: n.cftTarget || null, purpose: n.kind === "lead" ? "lead" : n.kind === "cc_submission" ? "cc_submission" : n.kind === "subscriber" ? "subscriber" : "cft_call", relatedType: n.relatedType, relatedId: n.relatedId });
+      const link = await createCftLaunchLink({ target: n.cftTarget || null, purpose: n.kind === "lead" || n.kind === "product_inquiry" ? "lead" : n.kind === "cc_submission" ? "cc_submission" : n.kind === "subscriber" ? "subscriber" : "cft_call", relatedType: n.relatedType, relatedId: n.relatedId });
       out.cftLink = link?.url ?? null;
       linkExpiresAt = link?.expiresAt;
     } catch (e: any) { out.errors.push(`cft link: ${String(e?.message || e)}`); }
   }
 
   if (wantEmail) {
-    const to = n.kind === "lead" ? (s.salesEmail || env.salesNotifyEmail) : (s.adminEmail || env.adminNotifyEmail);
+    // Sales conversations (consultations and Product & Design inquiries) go to the sales inbox, consultation@ by default.
+    const to = n.kind === "lead" || n.kind === "product_inquiry" ? (s.salesEmail || env.salesNotifyEmail) : (s.adminEmail || env.adminNotifyEmail);
     try {
       const r = await sendEmail({ to, from: "noreply", replyTo: n.replyTo, subject: n.title, relatedType: n.relatedType, relatedId: n.relatedId, text: `${n.body}\n\nOpen in admin: ${adminUrl}${env.cft.url ? `\nCall Flow Tracker: ${env.cft.url}` : ""}` });
       out.email = r?.status === "sent" || r?.status === "logged";
@@ -90,7 +93,7 @@ export async function notifyTeam(n: TeamNotice): Promise<TeamNoticeResult> {
 }
 
 function sourceLabel(kind: TeamNoticeKind) {
-  return { lead: "Consultation form", cc_submission: "Caribbean Connection form", subscriber: "Newsletter sign-up", cft_event: "Call Flow Tracker" }[kind];
+  return { lead: "Consultation form", product_inquiry: "Product & Design inquiry", cc_submission: "Caribbean Connection form", subscriber: "Newsletter sign-up", cft_event: "Call Flow Tracker" }[kind];
 }
 
 /** Human summary of which channels fired, for the lead activity log. */

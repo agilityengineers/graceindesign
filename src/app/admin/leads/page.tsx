@@ -11,6 +11,7 @@ import LeadColumnsConfig from "@/components/admin/LeadColumnsConfig";
 import { getLeadStages, leadCountsByStage } from "@/lib/server/lead-stages";
 import { money } from "@/lib/utils";
 import { env } from "@/lib/env";
+import { PRODUCT_INQUIRY_KIND } from "@/lib/product-inquiry";
 
 export const metadata = { title: "Leads" };
 export const dynamic = "force-dynamic";
@@ -39,10 +40,13 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const archived = one(sp.archived) === "1";
   const q = one(sp.q);
   const openId = Number(one(sp.open)) || 0;
+  // Type filter: Product & Design inquiries vs consultation requests (and the other older forms).
+  const type = one(sp.type) === PRODUCT_INQUIRY_KIND ? PRODUCT_INQUIRY_KIND : one(sp.type) === "consultation" ? "consultation" : "";
 
   const where = [eq(leads.archived, archived)];
   if (source !== "All") where.push(or(eq(leads.sourceLabel, source), eq(leads.sourcePage, source))!);
-  if (q) where.push(or(ilike(leads.name, `%${q}%`), ilike(leads.email, `%${q}%`), ilike(leads.phone, `%${q}%`))!);
+  if (q) where.push(or(ilike(leads.name, `%${q}%`), ilike(leads.email, `%${q}%`), ilike(leads.phone, `%${q}%`), ilike(leads.sourceTitle, `%${q}%`), ilike(leads.manufacturer, `%${q}%`))!);
+  if (type) where.push(eq(leads.kind, type));
 
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 864e5);
@@ -65,7 +69,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const tw = Number(thisWeek.n), lw = Number(lastWeek.n);
   const delta = lw === 0 ? (tw ? "+100% vs last week" : "no change") : `${tw >= lw ? "+" : ""}${Math.round(((tw - lw) / lw) * 100)}% vs last week`;
 
-  const tableRows = rows.map(({ lead, owner }) => ({ id: lead.id, name: lead.name, email: lead.email || "", phone: lead.phone || "", source: lead.sourceLabel || lead.sourcePage, stage: lead.stage, owner: owner || "Unassigned", createdAt: lead.createdAt.toISOString(), stageChangedAt: lead.stageChangedAt.toISOString(), followUpAt: lead.followUpAt, tags: lead.tags, converted: !!lead.convertedProjectId }));
+  const tableRows = rows.map(({ lead, owner }) => ({ id: lead.id, name: lead.name, email: lead.email || "", phone: lead.phone || "", source: lead.sourceLabel || lead.sourcePage, stage: lead.stage, owner: owner || "Unassigned", createdAt: lead.createdAt.toISOString(), stageChangedAt: lead.stageChangedAt.toISOString(), followUpAt: lead.followUpAt, tags: lead.tags, converted: !!lead.convertedProjectId, kind: lead.kind, sourceTitle: lead.sourceTitle || "" }));
 
   let drawer: React.ReactNode = null;
   if (openId) {
@@ -103,7 +107,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <Stat label="Proposals out" value={Number(proposals.n)} delta="awaiting signature" />
         <Stat label="Won this quarter" value={money(Number(won.n))} delta={`${Number(won.c)} project${Number(won.c) === 1 ? "" : "s"} signed`} deltaColor="#1f6b3f" />
       </div>
-      <LeadsView rows={tableRows} sources={sources} currentSource={source} view={view} stages={stages} archived={archived} q={q} canEditColumns={canEditColumns} />
+      <LeadsView rows={tableRows} sources={sources} currentSource={source} view={view} stages={stages} archived={archived} q={q} canEditColumns={canEditColumns} type={type} />
       {drawer}
     </AdminShell>
   );
