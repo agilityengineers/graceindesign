@@ -6,13 +6,21 @@ import { SHELVES, SHELF_KEYS } from "@/lib/shelves";
 import { EVENT_REGIONS, US_STATES } from "@/lib/events";
 import { PDF_UPLOAD_MAX_MB, VIDEO_UPLOAD_MAX_MB } from "@/lib/upload-limits";
 import UploadButton from "./UploadButton";
+import { VIDEO_CTA_DESTINATIONS, toVideoCtaDestination } from "@/lib/product-inquiry";
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
 const isVideoKey = (k: string) => /^video$/i.test(k);
 const isImageKey = (k: string) => /img|photo|image|logo|avatar|thumb|poster/i.test(k);
 const isImageVal = (v: unknown) => typeof v === "string" && (/^media:\/\//.test(v) || /^\/api\/media\//.test(v) || /^\/(media|assets)\//.test(v) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(v));
 const isLong = (k: string, v: string) => v.length > 80 || /\n|<p>|<br/.test(v) || /^(body|text|intro|sub|blurb|description|quote|summary|note|html|line)$/i.test(k);
-const human = (k: string) => k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+/** Plain labels for fields whose key alone doesn't say enough: a Home Health Series episode's video CTA (src/lib/episodes.ts). */
+const LABELS: Record<string, string> = {
+  hideProductLink: "Hide the CTA on this video",
+  ctaText: "CTA text (blank = site-wide wording)",
+  ctaLink: "CTA link (only for “Another page or website”)",
+  featuredManufacturer: "Featured manufacturer (recorded on leads, never shown)",
+};
+const human = (k: string) => LABELS[k] || k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const setAt = (obj: Json, path: (string | number)[], value: Json): Json => {
   if (!path.length) return value;
   const [h, ...rest] = path;
@@ -58,6 +66,10 @@ function Field({ k, v, path, update }: { k: string; v: Json; path: (string | num
     // An events block's filter: Region (blank = all), and for the United States a State dropdown (blank = every state). City stays a text box.
     if (String(k) === "region") return <label className="label label-caps">Region (which events show)<select value={s} onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm"><option value="">All regions</option>{EVENT_REGIONS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}</select></label>;
     if (String(k) === "state") return <label className="label label-caps">State (United States events only)<select value={s} onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm"><option value="">Every state</option>{US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>;
+    // A Home Health Series episode's CTA: where it leads, its wording and, for "Another page or website", the link.
+    if (String(k) === "ctaDestination") return <label className="label label-caps">CTA leads to<select value={toVideoCtaDestination(s)} onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm">{VIDEO_CTA_DESTINATIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}</select></label>;
+    if (String(k) === "ctaText") return <label className="label label-caps">{label}<input value={s} maxLength={80} placeholder="e.g. Consult With GID" onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /></label>;
+    if (String(k) === "ctaLink") return <label className="label label-caps" style={full}>{label}<input value={s} placeholder="A site page (/services/aging-in-place) or a website (https://…)" onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /><span style={{ fontSize: 11, color: "#8c95a8", textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>Websites open in a new tab and are tagged as coming from this episode. Left blank, the CTA goes to the product information form.</span></label>;
     if (String(k) === "city") return <label className="label label-caps">City (United States events only; blank = every city)<input value={s} placeholder="e.g. Atlanta" onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /></label>;
     if (isFileKey(String(k))) return (
       <div style={{ ...full, display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, alignItems: "end" }}>

@@ -10,7 +10,8 @@ type Answers = Record<string, string | string[] | boolean>;
 
 const inputStyle: React.CSSProperties = { height: 44, padding: "0 12px", border: "1px solid #dfe3ea", borderRadius: 10, fontSize: 14, background: "#fff", width: "100%" };
 
-export default function ConsultForm({ sourcePage, inModal, onBooked }: { sourcePage: string; inModal?: boolean; onBooked?: (id: number) => void }) {
+/** `inquiryRef`: the video a request started from (opened by a Home Health Series CTA); the server resolves it. */
+export default function ConsultForm({ sourcePage, inquiryRef, inModal, onBooked }: { sourcePage: string; inquiryRef?: string | null; inModal?: boolean; onBooked?: (id: number) => void }) {
   const [S, setS] = useState<Schema | null>(null);
   const [slots, setSlots] = useState<Slots | null>(null);
   const [mode, setMode] = useState<"wizard" | "single">("wizard");
@@ -66,7 +67,7 @@ export default function ConsultForm({ sourcePage, inModal, onBooked }: { sourceP
       const err = validate(stepIds); if (err) { setError(err); return; }
       setBusy(true);
       try {
-        const res = await fetch("/api/consult/submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourcePage, pathId: path, answers, slotIso: time?.iso ?? null, utm, website: (answers as any).__hp || "" }) });
+        const res = await fetch("/api/consult/submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourcePage, ref: inquiryRef || null, pathId: path, answers, slotIso: time?.iso ?? null, utm, website: (answers as any).__hp || "" }) });
         const j = await res.json();
         if (!res.ok || !j.ok) { setError(j.error || "Something went wrong. Please try again or call (770) 691-1600."); return; }
         setSent({ leadId: j.leadId, bookingId: j.bookingId, when: j.when }); onBooked?.(j.leadId);

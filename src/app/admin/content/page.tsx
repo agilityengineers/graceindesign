@@ -13,9 +13,9 @@ import { savePageSeo, blockAction, addBlock, reorderBlocks, publishPage, discard
 import { relativeDay } from "@/lib/utils";
 import { SHELVES, SHELF_KEYS } from "@/lib/shelves";
 import { DEFAULT_WELL_GROUPS, wellnessGroupsStarter } from "@/lib/wellness";
-import { defaultEpisodes, defaultFeaturedEpisode } from "@/lib/episodes";
+import { defaultEpisodes, defaultFeaturedEpisode, BLANK_CTA } from "@/lib/episodes";
 
-const BLANK_EPISODE = { num: "", room: "", title: "", desc: "", len: "", date: "", img: "", video: "", hideProductLink: false, featuredManufacturer: "" };
+const BLANK_EPISODE = { num: "", room: "", title: "", desc: "", len: "", date: "", img: "", video: "", ...BLANK_CTA };
 
 export const metadata = { title: "Content" };
 export const dynamic = "force-dynamic";

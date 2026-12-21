@@ -68,6 +68,11 @@ const piNoCat = await get("/api/product-inquiry", { method: "POST", headers: { "
 check("product inquiry without a category is refused", piNoCat.status === 400, `HTTP ${piNoCat.status}`);
 const piCalls = await get("/api/product-inquiry", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ categories: ["Lighting solutions"], name: "Smoke", email: piEmail, contactPref: "Phone call" }) });
 check("asking for a call without a phone number is refused", piCalls.status === 400, `HTTP ${piCalls.status}`);
+// The configurable CTA beside each video, and a consultation opened from one (it sends the video's reference).
+check("Home Health Series videos show their secondary CTA beside Watch now", hhsHtml.includes("video-actions") && hhsHtml.includes("video-cta"), "");
+const vcSub = await get("/api/consult/submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourcePage: "home-health", ref: videoRef ? decodeURIComponent(videoRef) : "video:1", pathId: null, answers: { name: "Smoke Video Consult", email: `smoke-vc+${Date.now()}@example.com`, consent: true, notes: "Automated smoke test — safe to delete." }, website: "" }) });
+const vcJ = await vcSub.json().catch(() => ({}));
+check("a consultation started from a video's CTA submits", vcSub.status === 200 && vcJ.ok && vcJ.leadId > 0, `HTTP ${vcSub.status} ${JSON.stringify(vcJ).slice(0, 160)}`);
 
 // 4. Caribbean public forms + newsletter
 const nl = await get("/api/caribbean/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: `smoke-nl+${Date.now()}@example.com`, segment: "Caregiver", location: "Kingston, Jamaica" }) });
