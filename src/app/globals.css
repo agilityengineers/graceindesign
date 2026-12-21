@@ -445,9 +445,14 @@ textarea.admin-input { height: auto; padding: 10px; line-height: 1.5; resize: ve
 .inquiry-cta.inquiry-cta-article h2 { font-size: 26px; }
 .inquiry-cta.inquiry-cta-article p { font-size: 14px; }
 .inquiry-cta.inquiry-cta-article .btn { min-height: 44px; font-size: 13px; }
-/* The one-line link directly under each Home Health Series video. */
-.inquiry-link { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 2px 0; font-size: 13px; font-weight: 600; color: var(--navy); border-bottom: 1.5px solid var(--sky); line-height: 1.5; }
-.inquiry-link:hover, .inquiry-link:focus-visible { color: var(--link); border-bottom-color: var(--link); }
+/* Home Health Series: "Watch now" and, beside it, each episode's own secondary CTA (outlined, so Watch now stays primary).
+   Admin-written CTA text can be long, so it wraps inside the button instead of overflowing; 44px+ keeps it easy to tap. */
+.video-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.video-cta { white-space: normal; text-align: center; line-height: 1.3; height: auto; min-height: 48px; padding-top: 10px; padding-bottom: 10px; max-width: 100%; }
+.video-cta svg { flex: none; }
+.video-cta:focus-visible { outline: 3px solid rgba(108, 182, 230, 0.6); outline-offset: 2px; }
+/* At the foot of a carousel card: compact, pinned to the bottom so a row of cards lines up. */
+.video-cta.video-cta-card { align-self: flex-start; margin-top: auto; min-height: 44px; padding: 8px 18px; font-size: 13px; gap: 8px; }
 /* Master inquiry form */
 .inquiry-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .inquiry-cat { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--border-2); border-radius: 12px; background: #fff; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--navy); cursor: pointer; transition: border-color .15s, background .15s; }
@@ -467,6 +472,9 @@ textarea.admin-input { height: auto; padding: 10px; line-height: 1.5; resize: ve
   .inquiry-cta .btn { width: 100%; }
   .inquiry-cta.inquiry-cta-article { padding: 24px 0 0; }
   .inquiry-cats { grid-template-columns: minmax(0, 1fr); }
+  /* Phones: Watch now and the CTA stack as full-width buttons; card CTAs fill the card. */
+  .video-actions { flex-direction: column; align-items: stretch; }
+  .video-actions .btn, .video-cta.video-cta-card { width: 100%; align-self: stretch; }
   /* 16px keeps iPhone Safari from zooming into a field on tap. */
   .inquiry-form .input, .inquiry-form .select, .inquiry-form .textarea { font-size: 16px; }
 }

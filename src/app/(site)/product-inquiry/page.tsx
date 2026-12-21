@@ -5,7 +5,7 @@ import ProductInquiryForm from "@/components/site/ProductInquiryForm";
 import { ArrowLeft } from "@/components/ui/Icons";
 import { resolveInquirySource } from "@/lib/server/product-inquiry";
 import { getSetting } from "@/lib/server/settings";
-import { activeCategories, CONTACT_METHODS } from "@/lib/product-inquiry";
+import { activeCategories, CONTACT_METHODS, episodeLabel } from "@/lib/product-inquiry";
 
 export const dynamic = "force-dynamic";
 // One central form reached from many CTAs: keep it out of search results; the videos and articles are what should rank.
@@ -41,7 +41,7 @@ export default async function ProductInquiryPage({ searchParams }: { searchParam
             <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "16px 20px", borderRadius: 14, background: "#f2f8fd", border: "1px solid #e6f3fc" }}>
               <span className="label-caps">You&rsquo;re asking about</span>
               <span style={{ fontSize: 16, fontWeight: 600, color: "#1a2238", lineHeight: 1.4 }}>{source.title}</span>
-              {source.pageLabel !== source.title && <span style={{ fontSize: 13, color: "#6b7486" }}>{source.pageLabel}</span>}
+              {(source.episode || source.pageLabel !== source.title) && <span style={{ fontSize: 13, color: "#6b7486" }}>{[source.pageLabel !== source.title && source.pageLabel, episodeLabel(source.episode)].filter(Boolean).join(" · ")}</span>}
             </div>
           )}
           <ProductInquiryForm

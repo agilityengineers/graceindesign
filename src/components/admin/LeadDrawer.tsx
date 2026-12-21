@@ -10,7 +10,7 @@ import type { LeadStageDef } from "@/lib/db/constants";
 import type { Lead } from "@/lib/db/schema";
 import { fmtDateTime, relativeDay } from "@/lib/utils";
 import { isMediaPath } from "@/lib/consult-answers";
-import { PRODUCT_INQUIRY_KIND } from "@/lib/product-inquiry";
+import { PRODUCT_INQUIRY_KIND, SOURCE_ANSWER_KEYS, episodeLabel } from "@/lib/product-inquiry";
 
 type Activity = { id: number; type: string; body: string; attachmentUrl: string | null; createdAt: string; userName: string | null };
 type Booking = { id: number; startsAt: string; endsAt: string; status: string };
@@ -25,7 +25,11 @@ export default function LeadDrawer({ lead, stages, activity, bookings, documents
   // Product & Design inquiries show their categories and source in their own panel, so the answers list keeps only the rest.
   const isInquiry = lead.kind === PRODUCT_INQUIRY_KIND;
   const inquiryCats = isInquiry && Array.isArray(lead.answers?.categories) ? (lead.answers.categories as unknown[]).map(String) : [];
-  const answers = Object.entries(lead.answers || {}).filter(([k]) => !["consent", "__hp", "cft", ...(isInquiry ? ["ref", "categories", "location", "contact_pref"] : [])].includes(k));
+  const answers = Object.entries(lead.answers || {}).filter(([k]) => !["consent", "__hp", "cft", ...SOURCE_ANSWER_KEYS, ...(isInquiry ? ["categories", "location", "contact_pref"] : [])].includes(k));
+  // The video (or other content) a lead started from: product inquiries always show it; consultations when a video's CTA opened the form.
+  const episode = typeof lead.answers?.episode === "string" ? episodeLabel(lead.answers.episode) : "";
+  const originUrl = typeof lead.answers?.source_url === "string" && lead.answers.source_url.startsWith("/") ? lead.answers.source_url : lead.sourcePage.startsWith("/") ? lead.sourcePage : null;
+  const consultOrigin = !isInquiry && !!lead.sourceTitle;
   const upcoming = bookings.find((b) => b.status === "booked");
   return (<>
     <div className="drawer-backdrop" onClick={close} />
@@ -65,11 +69,22 @@ export default function LeadDrawer({ lead, stages, activity, bookings, documents
           <span className="label-caps" style={{ color: "#4a2fa3" }}>Product &amp; Design inquiry</span>
           {([
             ["From", lead.sourceTitle ? <a href={lead.sourcePage.startsWith("/") ? lead.sourcePage : "#"} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9", fontWeight: 600 }}>{lead.sourceTitle}</a> : "The Product & Design form"],
+            ...(episode ? [["Episode", episode] as [string, React.ReactNode]] : []),
             ["Page", lead.sourcePage.startsWith("/") ? <a href={lead.sourcePage} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9" }}>{lead.sourceLabel || lead.sourcePage} · {lead.sourcePage.split("#")[0]}</a> : lead.sourceLabel || lead.sourcePage],
             ["Featured manufacturer", lead.manufacturer || "—"],
             ["Interested in", inquiryCats.length ? <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{inquiryCats.map((c) => <span key={c} className="tag" style={{ background: "#e9e4fb", color: "#4a2fa3" }}>{c}</span>)}</span> : "—"],
             ["Preferred contact", lead.contactPref || "—"],
             ["Location", String(lead.answers?.location || lead.address || "—")],
+          ] as [string, React.ReactNode][]).map(([k, v]) => <div key={k} style={{ display: "grid", gridTemplateColumns: "150px 1fr", gap: 12, fontSize: 13 }}><span style={{ color: "#6b7486" }}>{k}</span><span style={{ fontWeight: 500, wordBreak: "break-word" }}>{v}</span></div>)}
+        </div>
+      )}
+      {consultOrigin && (
+        <div style={{ padding: "20px 28px", borderBottom: "1px solid #eef0f4", display: "flex", flexDirection: "column", gap: 10, background: "#f2f8fd" }}>
+          <span className="label-caps" style={{ color: "#1f6fa8" }}>Consultation request · started from</span>
+          {([
+            ["From", originUrl ? <a href={originUrl} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9", fontWeight: 600 }}>{lead.sourceTitle}</a> : lead.sourceTitle],
+            ...(episode ? [["Episode", episode] as [string, React.ReactNode]] : []),
+            ["Featured manufacturer", lead.manufacturer || "—"],
           ] as [string, React.ReactNode][]).map(([k, v]) => <div key={k} style={{ display: "grid", gridTemplateColumns: "150px 1fr", gap: 12, fontSize: 13 }}><span style={{ color: "#6b7486" }}>{k}</span><span style={{ fontWeight: 500, wordBreak: "break-word" }}>{v}</span></div>)}
         </div>
       )}

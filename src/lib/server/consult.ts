@@ -13,6 +13,8 @@ import { normalizePhone } from "@/lib/server/outbox";
 import { enrollLeadInSequences } from "@/lib/server/sequences";
 import { notifyTeam, describeNotice } from "@/lib/server/notify";
 import { sanitizeAnswers } from "@/lib/consult-answers";
+import { resolveInquirySource, describeSource, sourceAnswers } from "@/lib/server/inquiry-source";
+import { SOURCE_ANSWER_KEYS, episodeLabel } from "@/lib/product-inquiry";
 
 export const TZ = "America/New_York";
 
@@ -87,24 +89,33 @@ export function fmtTime(d: Date) { return new Intl.DateTimeFormat("en-US", { tim
 export function fmtWhen(d: Date) { return new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d) + " ET"; }
 
 // ---- Submission -------------------------------------------------------------
-export type ConsultSubmission = { sourcePage: string; pathId: string | null; answers: Record<string, unknown>; slotIso?: string | null; utm?: Record<string, string>; honeypot?: string };
+/**
+ * `ref`: set when the form was opened by a CTA on a piece of content, such as a Home Health Series video whose CTA leads to
+ * the consultation form. It is looked up like a product inquiry's (src/lib/server/inquiry-source.ts), so the lead records the
+ * video's title, episode number and featured manufacturer, while staying a consultation lead with its usual follow-up.
+ */
+export type ConsultSubmission = { sourcePage: string; pathId: string | null; answers: Record<string, unknown>; slotIso?: string | null; utm?: Record<string, string>; honeypot?: string; ref?: string | null };
 
 export async function submitConsultation(input: ConsultSubmission, meta: { ip?: string | null }) {
   if (input.honeypot) return { ok: true as const, leadId: 0, bookingId: null, when: null, spam: true };
   // Visitor-controlled: drop link-shaped values from list answers before anything is stored or sent.
   const a = sanitizeAnswers(input.answers);
+  // Where the request started is the server's to record (from `ref`), never the visitor's.
+  for (const k of SOURCE_ANSWER_KEYS) delete a[k];
   const name = String(a.name || "").trim(); const email = String(a.email || "").trim().toLowerCase(); const phone = String(a.phone || "").trim();
   if (!name || !email || !a.consent) return { ok: false as const, error: "Name, email and consent are required." };
   const path = input.pathId ? await db.query.paths.findFirst({ where: eq(paths.id, input.pathId) }) : null;
   const { booking: bookingSettings } = await getSettings(["booking"]);
   const sourceLabel = PAGE_LABELS[input.sourcePage] || "Website";
+  const origin = input.ref ? await resolveInquirySource(input.ref) : null;
   const [lead] = await db.insert(leads).values({
     name, email, phone: phone || null, contactPref: str(a.contact_pref), contactTime: str(a.contact_time), sourcePage: input.sourcePage, sourceLabel, pathId: path?.id ?? null,
     utm: input.utm ?? {}, stage: "new", consentAt: new Date(), budget: str(a.budget), timeline: str(a.timeline), address: str(a.address), company: str(a.company),
-    answers: a, notes: str(a.notes), followUpAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
-    tags: [path?.short || "General"].filter(Boolean),
+    answers: origin ? { ...a, ...sourceAnswers(origin), source_url: origin.url } : a, notes: str(a.notes), followUpAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    tags: [path?.short || "General", ...(origin?.kind === "video" ? ["From video"] : [])].filter(Boolean),
+    sourceTitle: origin?.title ?? null, manufacturer: origin?.manufacturer || null,
   }).returning();
-  await db.insert(leadActivity).values({ leadId: lead.id, type: "system", body: `Lead created from ${sourceLabel}`, meta: { ip: meta.ip ?? undefined } });
+  await db.insert(leadActivity).values({ leadId: lead.id, type: "system", body: `Lead created from ${sourceLabel}${origin ? ` · started from ${describeSource(origin)} (${origin.url})${origin.manufacturer ? ` · featured manufacturer: ${origin.manufacturer}` : ""}` : ""}`, meta: { ip: meta.ip ?? undefined, ref: origin?.ref } });
 
   let booking: typeof bookings.$inferSelect | null = null;
   if (input.slotIso) {
@@ -141,9 +152,9 @@ export async function submitConsultation(input: ConsultSubmission, meta: { ip?: 
   const summary = answerRows.map(([k, v]) => `${k}: ${v}`).join("\n");
   const notice = await notifyTeam({
     kind: "lead",
-    title: `New consultation request: ${name} (${path?.short || "General"})${booking ? ` — booked ${when}` : ""}`,
-    body: `New consultation request from ${sourceLabel}.\n\nName: ${name}\nEmail: ${email}\nPhone: ${phone || "—"}\n${summary}`,
-    fields: [["Name", name], ["Email", email], ["Phone", phone || "—"], ["Audience", path?.label || "General"], ["Source", sourceLabel], ["Consultation", booking ? `Booked ${when}` : "No time picked yet"], ...answerRows.filter(([k]) => ["timeline", "budget", "contact pref", "contact time", "notes", "address", "company"].includes(k)).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), v] as [string, string])],
+    title: `New consultation request: ${name} (${path?.short || "General"})${origin ? ` — from ${describeSource(origin)}` : ""}${booking ? ` — booked ${when}` : ""}`,
+    body: `New consultation request from ${sourceLabel}${origin ? `, started from ${describeSource(origin)} (${origin.url})${origin.manufacturer ? `, featured manufacturer: ${origin.manufacturer}` : ""}` : ""}.\n\nName: ${name}\nEmail: ${email}\nPhone: ${phone || "—"}\n${summary}`,
+    fields: [["Name", name], ["Email", email], ["Phone", phone || "—"], ["Audience", path?.label || "General"], ["Source", sourceLabel], ...originFields(origin), ["Consultation", booking ? `Booked ${when}` : "No time picked yet"], ...answerRows.filter(([k]) => ["timeline", "budget", "contact pref", "contact time", "notes", "address", "company"].includes(k)).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), v] as [string, string])],
     adminPath: `/admin/leads?open=${lead.id}`,
     replyTo: email,
     sms: `New GID lead: ${name} · ${path?.short || "General"}${booking ? ` · booked ${when}` : ""}${phone ? ` · ${phone}` : ""}. Tap to open Call Flow Tracker:`,
@@ -152,12 +163,18 @@ export async function submitConsultation(input: ConsultSubmission, meta: { ip?: 
   });
   await db.insert(leadActivity).values({ leadId: lead.id, type: "email", body: "Auto-reply sent to lead" });
   await db.insert(leadActivity).values({ leadId: lead.id, type: "system", body: describeNotice(notice), meta: { slack: notice.slack, sms: notice.sms, email: notice.email } });
-  await emitEvent("lead.created", { lead: publicLead(lead), path: path?.id ?? null, sourcePage: input.sourcePage, booking: booking ? { id: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt } : null });
+  await emitEvent("lead.created", { lead: publicLead(lead), path: path?.id ?? null, sourcePage: input.sourcePage, source: origin ? { ref: origin.ref, kind: origin.kind, title: origin.title, episode: origin.episode || null, url: origin.url, manufacturer: origin.manufacturer || null } : null, booking: booking ? { id: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt } : null });
   if (booking) await emitEvent("booking.created", { bookingId: booking.id, leadId: lead.id, startsAt: booking.startsAt, endsAt: booking.endsAt, name, email, phone });
   await enrollLeadInSequences(lead.id, "new").catch(() => {});
   return { ok: true as const, leadId: lead.id, bookingId: booking?.id ?? null, when, spam: false };
 }
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : Array.isArray(v) ? v.join(", ") : null);
+/** Notification rows naming the video (or other content) a consultation request started from. */
+function originFields(o: Awaited<ReturnType<typeof resolveInquirySource>>): [string, string][] {
+  if (!o) return [];
+  return [["From", o.title], ...(o.episode ? [["Episode", episodeLabel(o.episode)] as [string, string]] : []), ["Featured manufacturer", o.manufacturer || "—"]];
+}
+
 export function publicLead(l: typeof leads.$inferSelect) { return { id: l.id, name: l.name, email: l.email, phone: l.phone, stage: l.stage, sourcePage: l.sourcePage, sourceLabel: l.sourceLabel, pathId: l.pathId, budget: l.budget, timeline: l.timeline, tags: l.tags, kind: l.kind, createdAt: l.createdAt }; }
 export { users, inArray };

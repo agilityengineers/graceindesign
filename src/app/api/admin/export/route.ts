@@ -15,10 +15,12 @@ export async function GET(req: Request) {
     const src = url.searchParams.get("source");
     const stageLabels = new Map((await getLeadStages()).map((s) => [s.key, s.label]));
     const type = url.searchParams.get("type");
-    // Product & Design inquiry columns (type, source page, content title, manufacturer, categories, location, contact preference) sit before the raw answers.
+    // Source columns (type, source page, content title, episode, manufacturer) then the Product & Design ones (categories, location, contact preference) sit before the raw answers.
+    // Episode and manufacturer are filled for product inquiries and for consultations opened from a Home Health Series video.
     const cats = (a: Record<string, unknown>) => (Array.isArray(a.categories) ? (a.categories as unknown[]).join("; ") : "");
-    const out = rows.filter((r) => (!src || (r.l.sourceLabel || r.l.sourcePage) === src) && (!type || r.l.kind === type)).map((r) => [r.l.id, r.l.name, r.l.email, r.l.phone, r.l.company, r.l.sourceLabel || r.l.sourcePage, r.l.pathId, stageLabels.get(r.l.stage) || r.l.stage, r.owner || "Unassigned", r.l.budget, r.l.timeline, r.l.tags.join("; "), r.l.followUpAt, r.l.createdAt.toISOString(), r.l.kind, r.l.sourcePage, r.l.sourceTitle, r.l.manufacturer, cats(r.l.answers), r.l.address, r.l.contactPref, JSON.stringify(r.l.answers)]);
-    return new Response(csv([["id", "name", "email", "phone", "company", "source", "path", "stage", "owner", "budget", "timeline", "tags", "follow_up", "created_at", "type", "source_page", "source_title", "manufacturer", "categories", "address_or_location", "contact_preference", "answers"], ...out]), { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"` } });
+    const episodeOf = (a: Record<string, unknown>) => (typeof a.episode === "string" ? a.episode : "");
+    const out = rows.filter((r) => (!src || (r.l.sourceLabel || r.l.sourcePage) === src) && (!type || r.l.kind === type)).map((r) => [r.l.id, r.l.name, r.l.email, r.l.phone, r.l.company, r.l.sourceLabel || r.l.sourcePage, r.l.pathId, stageLabels.get(r.l.stage) || r.l.stage, r.owner || "Unassigned", r.l.budget, r.l.timeline, r.l.tags.join("; "), r.l.followUpAt, r.l.createdAt.toISOString(), r.l.kind, r.l.sourcePage, r.l.sourceTitle, episodeOf(r.l.answers), r.l.manufacturer, cats(r.l.answers), r.l.address, r.l.contactPref, JSON.stringify(r.l.answers)]);
+    return new Response(csv([["id", "name", "email", "phone", "company", "source", "path", "stage", "owner", "budget", "timeline", "tags", "follow_up", "created_at", "type", "source_page", "source_title", "episode", "manufacturer", "categories", "address_or_location", "contact_preference", "answers"], ...out]), { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"` } });
   }
   if (kind === "subscribers") {
     // Admin → Newsletter: both website lists in the shape Insta-Newsletter's Contacts → Import reads.

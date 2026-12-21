@@ -4,6 +4,7 @@ import {
   PRODUCT_INQUIRY_DEFAULTS, DEFAULT_INQUIRY_CATEGORIES, PRODUCT_INQUIRY_KIND, LEAD_KIND_LABELS,
   activeCategories, pickCategories, cleanCategories, pickContactMethod, parseRef, formatRef, inquiryHref, videoAnchor,
   toPostInquiry, articleShowsInquiry, serviceShowsInquiry, parseCategoryList, cleanText,
+  videoCta, withVideoUtm, toVideoCtaDestination, episodeLabel, SOURCE_ANSWER_KEYS, VIDEO_CTA_DESTINATIONS,
 } from "../src/lib/product-inquiry";
 import { toEpisode, defaultEpisodes, defaultFeaturedEpisode } from "../src/lib/episodes";
 
@@ -114,4 +115,93 @@ test("visitor text is trimmed and bounded", () => {
   assert.equal(cleanText("line one\r\n\r\n\r\n\r\nline two", 100, true), "line one\n\nline two");
   assert.equal(cleanText("x".repeat(10), 4), "xxxx");
   assert.equal(cleanText(42, 10), "");
+});
+
+// ---- The configurable CTA beside each Home Health Series video ----------------------------------------------------
+
+const S = { videoLinksOn: true, videoLink: "Request Product Information", videoConsultLink: "Consult With GID" };
+const EP = { num: "08", title: "The bathroom: five changes", hideProductLink: false, ctaText: "", ctaDestination: "", ctaLink: "" };
+const FEATURED = { type: "video" as const, blockId: 12, index: null };
+const CARD = { type: "video" as const, blockId: 14, index: 2 };
+
+test("video CTA defaults: product information form, site-wide wording, carrying the video's reference", () => {
+  assert.equal(PRODUCT_INQUIRY_DEFAULTS.videoLink, "Request Product Information");
+  assert.equal(PRODUCT_INQUIRY_DEFAULTS.videoConsultLink, "Consult With GID");
+  assert.equal(PRODUCT_INQUIRY_DEFAULTS.videoLinksOn, true);
+  assert.deepEqual(videoCta(EP, S, FEATURED), { kind: "inquiry", label: "Request Product Information", href: "/product-inquiry?ref=video%3A12" });
+  assert.deepEqual(videoCta(EP, S, CARD), { kind: "inquiry", label: "Request Product Information", href: "/product-inquiry?ref=video%3A14%3A2" });
+  // Blank site-wide wording falls back to the built-in default rather than an empty button.
+  assert.equal(videoCta(EP, { ...S, videoLink: "  " }, FEATURED)?.label, "Request Product Information");
+});
+
+test("video CTA visibility: the site-wide switch and each video's own Hide", () => {
+  assert.equal(videoCta({ ...EP, hideProductLink: true }, S, FEATURED), null);
+  assert.equal(videoCta(EP, { ...S, videoLinksOn: false }, FEATURED), null);
+  assert.equal(videoCta({ ...EP, ctaDestination: "consultation" }, { ...S, videoLinksOn: false }, FEATURED), null);
+});
+
+test("video CTA text is set per video, trimmed and bounded", () => {
+  assert.equal(videoCta({ ...EP, ctaText: "  Ask about   these grab bars " }, S, FEATURED)?.label, "Ask about these grab bars");
+  assert.equal(videoCta({ ...EP, ctaText: "x".repeat(200) }, S, FEATURED)?.label.length, 80);
+});
+
+test("video CTA can open the GID consultation form, still carrying the video's reference", () => {
+  assert.deepEqual(videoCta({ ...EP, ctaDestination: "consultation" }, S, CARD), { kind: "consultation", label: "Consult With GID", ref: "video:14:2" });
+  assert.equal(videoCta({ ...EP, ctaDestination: "consultation", ctaText: "Book a design consult" }, S, CARD)?.label, "Book a design consult");
+  // A link to /contact means the consultation form, like every other GID CTA.
+  assert.equal(videoCta({ ...EP, ctaDestination: "link", ctaLink: "/contact" }, S, CARD)?.kind, "consultation");
+  assert.equal(videoCta({ ...EP, ctaDestination: "link", ctaLink: "/contactless-tips", ctaText: "Tips" }, S, CARD)?.kind, "link");
+});
+
+test("video CTA can link to a site page (same tab) or another website (new tab, tagged with the episode)", () => {
+  assert.deepEqual(videoCta({ ...EP, ctaDestination: "link", ctaLink: "/services/aging-in-place", ctaText: "Our Aging In Place service" }, S, FEATURED),
+    { kind: "link", label: "Our Aging In Place service", href: "/services/aging-in-place", external: false, newTab: false });
+  assert.deepEqual(videoCta({ ...EP, ctaDestination: "link", ctaLink: "https://www.moen.com/grab-bars?color=bronze" }, S, FEATURED),
+    { kind: "link", label: "Learn more", href: "https://www.moen.com/grab-bars?color=bronze&utm_source=graceindesign&utm_medium=video&utm_campaign=home-health-series&utm_content=episode-08", external: true, newTab: true });
+  // A bare domain is treated as https, as in the Call to Action block.
+  assert.equal(videoCta({ ...EP, ctaDestination: "link", ctaLink: "moen.com/grab-bars" }, S, FEATURED)?.kind, "link");
+  // mailto/tel open in place and are never tagged.
+  assert.deepEqual(videoCta({ ...EP, ctaDestination: "link", ctaLink: "mailto:info@example.com", ctaText: "Email us" }, S, FEATURED),
+    { kind: "link", label: "Email us", href: "mailto:info@example.com", external: true, newTab: false });
+});
+
+test("a link destination with no usable link falls back to the product information form", () => {
+  for (const ctaLink of ["", "   ", "javascript:alert(1)", "not a link"]) {
+    assert.deepEqual(videoCta({ ...EP, ctaDestination: "link", ctaLink }, S, FEATURED), { kind: "inquiry", label: "Request Product Information", href: "/product-inquiry?ref=video%3A12" }, ctaLink);
+  }
+  // A pasted link to the product form itself becomes the tracked version.
+  assert.equal(videoCta({ ...EP, ctaDestination: "link", ctaLink: "/product-inquiry" }, S, FEATURED)?.kind, "inquiry");
+  assert.deepEqual(videoCta({ ...EP, ctaDestination: "link", ctaLink: "/product-inquiry?x=1", ctaText: "Ask" }, S, CARD), { kind: "inquiry", label: "Ask", href: "/product-inquiry?ref=video%3A14%3A2" });
+});
+
+test("utm tags name the episode, and never overwrite the admin's own tracking", () => {
+  assert.equal(withVideoUtm("https://example.com/p", { num: "", title: "Light that helps you sleep!" }), "https://example.com/p?utm_source=graceindesign&utm_medium=video&utm_campaign=home-health-series&utm_content=light-that-helps-you-sleep");
+  assert.equal(withVideoUtm("https://example.com/p?utm_source=partner", { num: "4", title: "x" }), "https://example.com/p?utm_source=partner");
+  assert.equal(withVideoUtm("https://example.com/p#specs", { num: "4", title: "x" }), "https://example.com/p?utm_source=graceindesign&utm_medium=video&utm_campaign=home-health-series&utm_content=episode-4#specs");
+  assert.equal(withVideoUtm("not a url", { num: "4", title: "x" }), "not a url");
+});
+
+test("CTA destinations: the admin's three choices, and anything else means the product form", () => {
+  assert.deepEqual(VIDEO_CTA_DESTINATIONS.map((d) => d.value), ["inquiry", "consultation", "link"]);
+  for (const v of ["", undefined, null, "Consultation", "elsewhere", 3]) assert.equal(toVideoCtaDestination(v), "inquiry", String(v));
+  assert.equal(toVideoCtaDestination("consultation"), "consultation");
+  assert.equal(toVideoCtaDestination("link"), "link");
+});
+
+test("episodes carry their CTA settings; episodes saved before them get the defaults", () => {
+  const old = toEpisode({ title: "Night lighting", video: "/api/media/x.mp4", hideProductLink: false, featuredManufacturer: "" })!;
+  assert.deepEqual([old.ctaText, old.ctaDestination, old.ctaLink], ["", "inquiry", ""]);
+  const set = toEpisode({ title: "Grab bars", num: "08", ctaText: " Consult With GID ", ctaDestination: "consultation", ctaLink: " https://x.com ", featuredManufacturer: "Moen" })!;
+  assert.deepEqual([set.ctaText, set.ctaDestination, set.ctaLink, set.featuredManufacturer], ["Consult With GID", "consultation", "https://x.com", "Moen"]);
+  assert.equal(toEpisode({ title: "x", ctaDestination: "somewhere" })!.ctaDestination, "inquiry");
+  // Starter episodes have every CTA field, so the block editor shows them the first time it opens.
+  for (const e of [defaultFeaturedEpisode(), ...defaultEpisodes()]) assert.deepEqual([e.hideProductLink, e.ctaText, e.ctaDestination, e.ctaLink], [false, "", "", ""]);
+});
+
+test("episode numbers read naturally, and source details are server-only answer keys", () => {
+  assert.equal(episodeLabel("08"), "Episode 08");
+  assert.equal(episodeLabel(" 4 "), "Episode 4");
+  assert.equal(episodeLabel("Ep. 4"), "Ep. 4");
+  assert.equal(episodeLabel(""), "");
+  assert.deepEqual(SOURCE_ANSWER_KEYS, ["ref", "episode", "source_url"]);
 });

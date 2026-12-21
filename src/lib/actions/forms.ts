@@ -98,7 +98,7 @@ export async function saveProductInquirySettings(formData: FormData) {
     await setSetting("product_inquiry", {
       ...cur,
       heading: t("heading", 160, PI.heading), description: t("description", 600, PI.description), button: t("button", 80, PI.button),
-      videoLink: t("videoLink", 80, PI.videoLink), videoLinksOn: bool(formData.get("videoLinksOn")), articlesOn: bool(formData.get("articlesOn")), articleCategories: parseCategoryList(str(formData.get("articleCategories"))),
+      videoLink: t("videoLink", 80, PI.videoLink), videoConsultLink: t("videoConsultLink", 80, PI.videoConsultLink), videoLinksOn: bool(formData.get("videoLinksOn")), articlesOn: bool(formData.get("articlesOn")), articleCategories: parseCategoryList(str(formData.get("articleCategories"))),
       formHeading: t("formHeading", 160, PI.formHeading), submitLabel: t("submitLabel", 60, PI.submitLabel), categories,
       emailTeam: bool(formData.get("emailTeam")), slackTeam: bool(formData.get("slackTeam")), smsTeam: bool(formData.get("smsTeam")), confirmVisitor: bool(formData.get("confirmVisitor")),
     });

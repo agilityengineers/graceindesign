@@ -1,6 +1,7 @@
 /**
  * Product & Design inquiries: the "Inspired by what you see?" call to action and the one master form every CTA leads
- * to (/product-inquiry). The CTA can go anywhere on the site: under Home Health Series videos (on by default), at the
+ * to (/product-inquiry). The CTA can go anywhere on the site: beside Home Health Series videos (on by default, and each
+ * video can send its CTA to the consultation form or a link instead; see `videoCta`), at the
  * bottom of any article in any section (automatic for the categories chosen in the admin, WELLness by default), on any
  * service page, and as a block on any CMS page, Caribbean Connection included.
  *
@@ -11,6 +12,8 @@
  * sits under, never the title itself. The server looks the reference up in the CMS, so the content title and the
  * featured manufacturer recorded on the lead always come from the admin, not from whatever a visitor's URL says.
  */
+
+import { resolveCtaHref } from "./cta-href";
 
 /** `leads.kind` for submissions from the master inquiry form. Every other lead keeps the default `consultation`. */
 export const PRODUCT_INQUIRY_KIND = "product_inquiry";
@@ -27,9 +30,11 @@ export type ProductInquirySettings = {
   heading: string;
   description: string;
   button: string;
-  /** The one-line link directly under each Home Health Series video. */
+  /** Default text of the secondary CTA beside each Home Health Series video when it leads to the product-information form. */
   videoLink: string;
-  /** Show that link under Home Health Series videos at all (each episode can also hide its own). */
+  /** Default text of that CTA when an episode sends it to the GID consultation form instead. */
+  videoConsultLink: string;
+  /** Show the CTA beside Home Health Series videos at all (each episode can also hide its own, change its text or destination). */
   videoLinksOn: boolean;
   /** Show the CTA automatically at the bottom of articles in `articleCategories` (any section) unless an article turns it off. */
   articlesOn: boolean;
@@ -64,7 +69,8 @@ export const PRODUCT_INQUIRY_DEFAULTS: ProductInquirySettings = {
   heading: "Inspired by what you see?",
   description: "Interested in learning more about the products and design solutions featured here? Let Grace In Design help you explore the possibilities.",
   button: "Request Product & Design Information",
-  videoLink: "Request product & design information",
+  videoLink: "Request Product Information",
+  videoConsultLink: "Consult With GID",
   videoLinksOn: true,
   articlesOn: true,
   articleCategories: ["WELLness"],
@@ -158,6 +164,97 @@ export function inquiryHref(r: InquiryRef | null): string {
 /** In-page anchor for a Home Health Series video, so "Back to the video" lands on it. */
 export function videoAnchor(blockId: number, index: number | null): string {
   return index == null ? "featured-episode" : `episode-${blockId}-${index}`;
+}
+
+// ---- The secondary CTA beside each Home Health Series video -------------------------------------------------------
+
+/**
+ * Where an episode's CTA leads, chosen per video in Content → Pages → Home Health Series:
+ * - `inquiry`      the product-information form (/product-inquiry), the default
+ * - `consultation` the GID consultation form (the same pop-up as every "Book a consultation" button)
+ * - `link`         any other page on the site, or another website (e.g. a manufacturer's product page)
+ */
+export const VIDEO_CTA_DESTINATIONS = [
+  { value: "inquiry", label: "Product information form (default)" },
+  { value: "consultation", label: "GID consultation form" },
+  { value: "link", label: "Another page or website (CTA link below)" },
+] as const;
+export type VideoCtaDestination = (typeof VIDEO_CTA_DESTINATIONS)[number]["value"];
+
+/** Anything unrecognised, including the blank value a newly added episode starts with, means the product-information form. */
+export function toVideoCtaDestination(v: unknown): VideoCtaDestination {
+  return v === "consultation" || v === "link" ? v : "inquiry";
+}
+
+/** The per-episode fields the CTA reads (src/lib/episodes.ts). */
+export type VideoCtaEpisode = { num: string; title: string; hideProductLink: boolean; ctaText: string; ctaDestination: string; ctaLink: string };
+
+/**
+ * What the CTA beside one video does. Like a luggage tag, every version carries the video's reference, so the lead that
+ * comes out of it records the video, the episode number and the featured manufacturer:
+ * - `inquiry`: a link to the product-information form with `?ref=`
+ * - `consultation`: a button that opens the consultation form, which sends the same `ref` with the request
+ * - `link`: an ordinary link. Site pages open in place; other websites open in a new tab and, unless the admin already
+ *   added their own, get `utm_` tags naming GID, the series and the episode so the other site's analytics can see where
+ *   the visit came from.
+ */
+export type VideoCta =
+  | { kind: "inquiry"; label: string; href: string }
+  | { kind: "consultation"; label: string; ref: string }
+  | { kind: "link"; label: string; href: string; external: boolean; newTab: boolean };
+
+/**
+ * The CTA for one episode, or null when it is hidden (site-wide switch off, or the episode's own "Hide" ticked).
+ * A "link" destination with a blank or unusable link (e.g. `javascript:`) falls back to the product-information form,
+ * so the CTA never renders a broken link; a link to /contact opens the consultation form like every other GID CTA.
+ */
+export function videoCta(ep: VideoCtaEpisode, s: Pick<ProductInquirySettings, "videoLinksOn" | "videoLink" | "videoConsultLink">, ref: InquiryRef): VideoCta | null {
+  if (!s.videoLinksOn || ep.hideProductLink) return null;
+  let dest = toVideoCtaDestination(ep.ctaDestination);
+  let target: ReturnType<typeof resolveCtaHref> | null = null;
+  if (dest === "link") {
+    target = resolveCtaHref(ep.ctaLink);
+    // resolveCtaHref answers "consult" for a /contact link and for anything it can't use as a link.
+    if (target.kind === "consult") dest = /^\s*\/contact(?=[/?#]|\s*$)/i.test(ep.ctaLink || "") ? "consultation" : "inquiry";
+    // A pasted link to the product form itself becomes the tracked version.
+    else if (target.kind === "internal" && /^\/product-inquiry(?=[?#]|$)/.test(target.href)) dest = "inquiry";
+  }
+  const own = (ep.ctaText || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (dest === "consultation") return { kind: "consultation", label: own || s.videoConsultLink.trim() || PRODUCT_INQUIRY_DEFAULTS.videoConsultLink, ref: formatRef(ref) };
+  if (dest === "inquiry" || !target || target.kind === "consult") return { kind: "inquiry", label: own || s.videoLink.trim() || PRODUCT_INQUIRY_DEFAULTS.videoLink, href: inquiryHref(ref) };
+  const label = own || "Learn more";
+  if (target.kind === "internal") return { kind: "link", label, href: target.href, external: false, newTab: false };
+  return { kind: "link", label, href: target.newTab ? withVideoUtm(target.href, ep) : target.href, external: true, newTab: target.newTab };
+}
+
+/**
+ * `utm_source=graceindesign&utm_medium=video&utm_campaign=home-health-series&utm_content=episode-4` added to a link to
+ * another website. Left exactly as typed when it already carries any `utm_` tag (the admin's own tracking wins) or
+ * isn't a valid http(s) URL.
+ */
+export function withVideoUtm(href: string, ep: Pick<VideoCtaEpisode, "num" | "title">): string {
+  let u: URL;
+  try { u = new URL(href); } catch { return href; }
+  if (!/^https?:$/.test(u.protocol) || [...u.searchParams.keys()].some((k) => k.toLowerCase().startsWith("utm_"))) return href;
+  const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  const content = ep.num.trim() ? `episode-${slug(ep.num.trim())}` : slug(ep.title);
+  u.searchParams.set("utm_source", "graceindesign");
+  u.searchParams.set("utm_medium", "video");
+  u.searchParams.set("utm_campaign", "home-health-series");
+  if (content) u.searchParams.set("utm_content", content);
+  return u.toString();
+}
+
+/**
+ * Keys in a lead's `answers` that the server writes from a CTA reference (the content, its episode number, and for
+ * consultations the video's page), never the visitor. The consultation form drops any a visitor sends.
+ */
+export const SOURCE_ANSWER_KEYS = ["ref", "episode", "source_url"];
+
+/** "4" → "Episode 4"; "Ep. 4" / "Episode 4" stay as typed. Empty stays empty. */
+export function episodeLabel(num: string): string {
+  const n = (num || "").trim();
+  return !n ? "" : /^\d+[a-z]?$/i.test(n) ? `Episode ${n}` : n;
 }
 
 // ---- Articles and service pages ------------------------------------------------------------------------------------
