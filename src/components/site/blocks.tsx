@@ -396,21 +396,22 @@ async function BlockView({ block: b, ctx, panelGroups }: { block: Block; ctx: Bl
 
 /** A product card: photo and title link to the store; "Add to Amazon cart" appears for Amazon items when the tracking id is set. */
 export function ProductCard({ p, compact }: { p: { id: number; title: string; price: string; reviews: string; type: string; tag: string | null; imageUrl: string | null; url: string; retailer: string; cartUrl?: string; lastSyncedAt?: Date | null }; compact?: boolean }) {
-  const amazon = p.retailer === "amazon"; const hasPrice = !!p.price && p.price !== "$—"; const rel = amazon ? "noreferrer sponsored" : "noreferrer"; const on = retailerLabel(p.retailer);
+  const amazon = p.retailer === "amazon"; const own = p.retailer === "own"; const hasPrice = !!p.price && p.price !== "$—"; const rel = own ? undefined : amazon ? "noreferrer sponsored" : "noreferrer"; const target = own ? undefined : "_blank"; const on = retailerLabel(p.retailer);
   return (
     <article className="card-hover" style={{ display: "flex", flexDirection: "column", background: "#fff", borderRadius: 14, overflow: "hidden", border: "1px solid #e9ecf1", color: "#1a2238" }}>
-      <a href={p.url} target="_blank" rel={rel} style={{ position: "relative", display: "block", aspectRatio: "1/1", background: "#f7f8fa" }} aria-label={`${p.title} on ${on}`}>
+      <a href={p.url} target={target} rel={rel} style={{ position: "relative", display: "block", aspectRatio: "1/1", background: "#f7f8fa" }} aria-label={`${p.title} on ${on}`}>
         <img src={p.imageUrl || `/api/placeholder?label=${encodeURIComponent(p.title)}`} alt={p.title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: amazon ? "contain" : "cover", padding: amazon ? 18 : 0 }} loading="lazy" />
         {p.tag && <span style={{ position: "absolute", top: 12, left: 12, padding: "5px 10px", borderRadius: 999, background: "#fff", fontSize: 11, fontWeight: 600 }}>{p.tag}</span>}
         {!compact && <span style={{ position: "absolute", top: 10, right: 10, width: 34, height: 34, borderRadius: "50%", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}><Heart /></span>}
       </a>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "16px 18px 18px", flex: 1 }}>
-        <a href={p.url} target="_blank" rel={rel} style={{ fontSize: 14.5, fontWeight: 500, lineHeight: 1.4 }}>{p.title}</a>
+        <a href={p.url} target={target} rel={rel} style={{ fontSize: 14.5, fontWeight: 500, lineHeight: 1.4 }}>{p.title}</a>
         {p.lastSyncedAt && p.reviews && p.reviews !== "(0)" && <span style={{ fontSize: 12, color: "#6b7486" }}>{p.reviews.replace(/[()]/g, "")} reviews on {on}</span>}
         {(hasPrice || p.type) && <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginTop: 2 }}><span style={{ fontSize: 18, fontWeight: 700 }}>{hasPrice ? p.price : ""}</span><span style={{ fontSize: 11, fontWeight: 600, color: "#3f9ad9", textAlign: "right" }}>{p.type}</span></div>}
         <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 6 }}>
           {p.cartUrl
             ? <><a href={p.cartUrl} target="_blank" rel={rel} className="btn btn-navy" style={{ flex: 1, height: 38, padding: "0 14px", fontSize: 12.5 }}>Add to Amazon cart</a><a href={p.url} target="_blank" rel={rel} className="btn btn-outline" style={{ height: 38, padding: "0 14px", fontSize: 12.5 }} aria-label={`View on ${on}`}>View <ArrowUpRight size={12} /></a></>
+            : own ? <a href={p.url} className="btn btn-navy" style={{ flex: 1, height: 38, fontSize: 12.5 }}>View details</a>
             : <a href={p.url} target="_blank" rel={rel} className="btn btn-outline" style={{ flex: 1, height: 38, fontSize: 12.5 }}>View on {on} <ArrowUpRight size={12} /></a>}
         </div>
       </div>

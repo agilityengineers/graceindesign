@@ -482,7 +482,7 @@ export const posts = pgTable("posts", {
 export const products = pgTable("products", {
   id: serial("id").primaryKey(),
   url: text("etsy_url").notNull(), // listing URL on the retailer (the column keeps its original name; the catalog began Etsy-only)
-  retailer: text("retailer").notNull().default("etsy"), // etsy | amazon | other
+  retailer: text("retailer").notNull().default("etsy"), // etsy | amazon | other | own (sold here: src/lib/store.ts)
   title: text("title").notNull(),
   description: text("description"),
   price: text("price").notNull().default("$—"),
@@ -497,8 +497,71 @@ export const products = pgTable("products", {
   sort: integer("sort").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  // --- Sold here (retailer = "own"); empty for store links ---
+  slug: text("slug").unique(), // /shop/<slug>
+  priceCents: integer("price_cents"),
+  compareAtCents: integer("compare_at_cents"), // the "was" price, or what a bundle's contents cost separately
+  longDescription: text("long_description"), // the product page's main text
+  images: text("images").array().notNull().default(sql`'{}'::text[]`), // extra preview images, after image_url
+  checkoutUrl: text("checkout_url"), // the ThriveCart checkout link behind "Buy now"
+  tcRefs: text("tc_refs").array().notNull().default(sql`'{}'::text[]`), // ThriveCart purchase codes that deliver this product: product-12, upsell-3…
+  bundleOf: integer("bundle_of").array().notNull().default(sql`'{}'::integer[]`), // a bundle also delivers these products' files
   ...timestamps,
 });
+
+/** The files a buyer receives. Stored privately under store/files/<productId>/ and reached only through an order link. */
+export const productFiles = pgTable("product_files", {
+  id: serial("id").primaryKey(),
+  productId: integer("product_id").references(() => products.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(), // the name the buyer's download is saved under
+  storageKey: text("storage_key").notNull(),
+  mime: text("mime").notNull().default("application/octet-stream"),
+  size: integer("size").notNull().default(0),
+  sort: integer("sort").notNull().default(0),
+  ...timestamps,
+}, (t) => [index("product_files_product_idx").on(t.productId)]);
+
+/** A sale reported by the checkout (ThriveCart). `token` is the secret in the buyer's download link. */
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  provider: text("provider").notNull().default("thrivecart"),
+  externalId: text("external_id").notNull(), // ThriveCart's order_id
+  mode: text("mode").notNull().default("live"), // live | test (ThriveCart test mode; left out of sales totals)
+  status: text("status").notNull().default("paid"), // paid | refunded
+  token: text("token").notNull().unique(),
+  email: text("email").notNull(),
+  name: text("name"),
+  customerRef: text("customer_ref"), // ThriveCart's customer_id
+  totalCents: integer("total_cents"),
+  currency: text("currency").notNull().default("USD"),
+  downloads: jsonb("downloads").$type<Record<string, number>>().notNull().default({}), // file id → times fetched
+  deliveredAt: timestamp("delivered_at", { withTimezone: true }), // when the download email went out
+  reviewRequestedAt: timestamp("review_requested_at", { withTimezone: true }),
+  refundedAt: timestamp("refunded_at", { withTimezone: true }),
+  ...timestamps,
+}, (t) => [unique("orders_provider_external_uq").on(t.provider, t.externalId), index("orders_email_idx").on(t.email), index("orders_created_idx").on(t.createdAt)]);
+
+export const orderItems = pgTable("order_items", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  productId: integer("product_id").references(() => products.id, { onDelete: "set null" }), // null until the purchase code is linked to a product
+  ref: text("ref").notNull(), // product-12, bump-12, upsell-3
+  name: text("name").notNull(),
+  amountCents: integer("amount_cents"),
+}, (t) => [index("order_items_order_idx").on(t.orderId), index("order_items_product_idx").on(t.productId)]);
+
+/** Reviews from buyers. Written from the order page, so every one is a verified purchase; shown once approved. */
+export const productReviews = pgTable("product_reviews", {
+  id: serial("id").primaryKey(),
+  productId: integer("product_id").references(() => products.id, { onDelete: "cascade" }).notNull(),
+  orderId: integer("order_id").references(() => orders.id, { onDelete: "set null" }),
+  name: text("name").notNull().default(""),
+  rating: integer("rating").notNull(),
+  title: text("title").notNull().default(""),
+  body: text("body").notNull(),
+  status: text("status").notNull().default("pending"), // pending | approved | hidden
+  ...timestamps,
+}, (t) => [unique("product_reviews_order_product_uq").on(t.orderId, t.productId), index("product_reviews_product_idx").on(t.productId)]);
 
 export const testimonials = pgTable("testimonials", {
   id: serial("id").primaryKey(),
@@ -872,6 +935,10 @@ export const rateLimits = pgTable("rate_limits", {
 
 // Types
 export type User = typeof users.$inferSelect;
+export type ProductFile = typeof productFiles.$inferSelect;
+export type Order = typeof orders.$inferSelect;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type ProductReview = typeof productReviews.$inferSelect;
 export type Lead = typeof leads.$inferSelect;
 export type LeadActivityRow = typeof leadActivity.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;

@@ -81,7 +81,8 @@ export function refreshedFields(p: { title: string; price: string; imageUrl: str
 
 /** Scheduled refresh of every visible listing: price, rating and the photo (unless one was uploaded). Titles and descriptions belong to the admin. */
 export async function syncProducts() {
-  const rows = await db.select().from(products).where(eq(products.isActive, true));
+  // Products sold here ("own") have no store page to read: their price and photo are set in the admin.
+  const rows = (await db.select().from(products).where(eq(products.isActive, true))).filter((p) => p.retailer !== "own");
   // Amazon items with an ASIN go through the API in batches of ten when it is configured; everything else reads its page.
   const viaApi = new Map<number, ListingDetails>();
   if (await paapiReady()) {

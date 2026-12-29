@@ -1,6 +1,6 @@
-import { mediaUploadError, uploadPartCount, UPLOAD_PART_BYTES } from "@/lib/upload-limits";
+import { mediaUploadError, productFileUploadError, uploadPartCount, UPLOAD_PART_BYTES } from "@/lib/upload-limits";
 
-export type UploadMeta = { slot?: string; alt?: string; /** Replace the file behind this media library entry. */ mediaId?: number };
+export type UploadMeta = { slot?: string; alt?: string; /** Replace the file behind this media library entry. */ mediaId?: number; /** File it as a paid download of this shop product instead of in the media library (any file type, private). */ productId?: number };
 export type UploadResult = { url: string; id: number };
 
 const HEADERS = { "x-gid-upload": "1" };
@@ -30,7 +30,7 @@ async function sendPart(id: string, index: number, blob: Blob) {
  * progress as a fraction from 0 to 1. Resolves with the file's link once the server has joined the pieces.
  */
 export async function uploadFile(file: File, meta: UploadMeta = {}, onProgress?: (fraction: number) => void): Promise<UploadResult> {
-  const problem = mediaUploadError(file);
+  const problem = meta.productId ? productFileUploadError(file) : mediaUploadError(file);
   if (problem) throw new Error(`${file.name}: ${problem.replace(/^F/, "f")}`);
   const id = crypto.randomUUID();
   const parts = uploadPartCount(file.size);

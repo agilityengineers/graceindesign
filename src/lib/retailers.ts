@@ -1,12 +1,16 @@
 /** Which store a product link opens on. Client-safe: no database, no network. */
-export type Retailer = "etsy" | "amazon" | "other";
+export type Retailer = "etsy" | "amazon" | "other" | "own";
 
 export const RETAILERS: Record<Retailer, { name: string; on: string; dot: string }> = {
   etsy: { name: "Etsy", on: "Etsy", dot: "#f1641e" },
   amazon: { name: "Amazon", on: "Amazon", dot: "#ff9900" },
   other: { name: "Other store", on: "the store", dot: "#6cb6e6" },
+  // Sold here, through the site's own shop (src/lib/store.ts). Its "link" is the product page, /shop/<slug>.
+  own: { name: "Our shop", on: "our shop", dot: "#1a2238" },
 };
-export const RETAILER_KEYS = Object.keys(RETAILERS) as Retailer[];
+/** The stores a pasted link can belong to. "own" is left out: shop products are created in Admin → Products → Sell a product here, not from a link. */
+export const RETAILER_KEYS = (Object.keys(RETAILERS) as Retailer[]).filter((k) => k !== "own");
+export function isOwnProduct(retailer: string | null | undefined) { return retailer === "own"; }
 
 const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 
@@ -19,7 +23,7 @@ export function retailerFor(url: string): Retailer {
   return "other";
 }
 
-export function asRetailer(v: string | null | undefined): Retailer { return (RETAILER_KEYS as string[]).includes(v || "") ? (v as Retailer) : "other"; }
+export function asRetailer(v: string | null | undefined): Retailer { return Object.keys(RETAILERS).includes(v || "") ? (v as Retailer) : "other"; }
 /** True only for a known store key (unlike `asRetailer`, which maps anything unknown to "other"). */
 export function isRetailer(v: unknown): v is Retailer { return typeof v === "string" && (RETAILER_KEYS as string[]).includes(v); }
 
@@ -27,7 +31,7 @@ export function isRetailer(v: unknown): v is Retailer { return typeof v === "str
 export function retailerLabel(v: string | null | undefined) { return RETAILERS[asRetailer(v)].on; }
 
 /** The small blue line beside the price when the admin leaves `type` blank. */
-export function defaultType(r: Retailer) { return r === "etsy" ? "Digital download" : ""; }
+export function defaultType(r: Retailer) { return r === "etsy" || r === "own" ? "Digital download" : ""; }
 
 /** Uploaded or self-hosted photos survive a refresh from the store; remote ones are replaced. */
 export function isOwnImage(url: string | null | undefined) { return !!url && !/^https?:\/\//i.test(url); }

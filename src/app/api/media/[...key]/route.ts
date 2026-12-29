@@ -1,6 +1,6 @@
 import { and, eq, or } from "drizzle-orm";
 import { db, documents } from "@/lib/db";
-import { getObject, mimeFromName } from "@/lib/server/storage";
+import { getObject, mimeFromName, publicFileUrl } from "@/lib/server/storage";
 import { getCurrentUser, can } from "@/lib/auth/session";
 import { loadPortal } from "@/lib/server/portal";
 import { classifyMediaKey, isPrivateMedia, parseByteRange, portalMayOpen, privateFileHeaders, publicFileHeaders, type MediaKind } from "@/lib/media-access";
@@ -12,12 +12,23 @@ export const dynamic = "force-dynamic";
  * year. Keys under `leads/` and `projects/` are private: they open for a signed-in team member with the
  * Leads or Projects area, or — lead and project documents only — for a client whose portal token
  * (`?portal=…`) belongs to the project the document is attached to. Nothing is read from storage until
- * the caller is allowed, so a refusal never confirms that a file exists.
+ * the caller is allowed, so a refusal never confirms that a file exists. Keys under `store/` (paid
+ * downloads) are never served here: a buyer's order link is the only way to them.
+ *
+ * With Cloudflare R2's public bucket set up, a public file that has reached R2 is answered with a
+ * redirect to its Cloudflare address, so the bytes (and video byte ranges) come from Cloudflare's
+ * network instead of through this server. Until a file has been copied across it is served from here.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const { key: segments } = await params;
   const { kind, key } = classifyMediaKey(segments.join("/"));
   if (kind === "invalid") return new Response("Bad key", { status: 400 });
+  if (kind === "store") return new Response("Not found", { status: 404 });
+  // SVGs stay on this origin, where the restrictive Content-Security-Policy below applies to them.
+  if (kind === "public" && !key.toLowerCase().endsWith(".svg")) {
+    const direct = await publicFileUrl(key);
+    if (direct) return new Response(null, { status: 302, headers: { location: direct, "cache-control": "public, max-age=3600" } });
+  }
   if (isPrivateMedia(kind)) {
     const refusal = await refusePrivate(req, kind, key);
     if (refusal) return refusal;

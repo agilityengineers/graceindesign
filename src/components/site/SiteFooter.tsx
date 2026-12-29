@@ -4,7 +4,7 @@ import type { SocialLink, ContactSettings } from "@/lib/server/settings";
 
 const ICONS: Record<string, () => React.JSX.Element> = { Facebook: Social.Facebook, Instagram: Social.Instagram, LinkedIn: Social.LinkedIn, Pinterest: Social.Pinterest, YouTube: Social.YouTube };
 
-export default function SiteFooter({ contact, footer, social, isAdmin, etsyUrl, reviewUrl = "" }: { contact: ContactSettings; footer: { blurb: string; copyright: string }; social: SocialLink[]; isAdmin: boolean; etsyUrl: string; reviewUrl?: string }) {
+export default function SiteFooter({ contact, footer, social, isAdmin, etsyUrl, reviewUrl = "", shop = false }: { contact: ContactSettings; footer: { blurb: string; copyright: string }; social: SocialLink[]; isAdmin: boolean; etsyUrl: string; reviewUrl?: string; /** The site's own shop has products to show. */ shop?: boolean }) {
   return (
     <footer className="gx" style={{ background: "#1a2238", color: "#fff", paddingTop: 80, paddingBottom: 40, display: "flex", flexDirection: "column", gap: 56 }}>
       <div className="footer-grid">
@@ -26,6 +26,7 @@ export default function SiteFooter({ contact, footer, social, isAdmin, etsyUrl, 
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <span className="eyebrow eyebrow-sky" style={{ letterSpacing: ".16em" }}>Healthy Home Resources</span>
+          {shop && <Link href="/shop" style={{ color: "#c6cbd6", fontSize: 14 }}>Shop</Link>}
           <Link href="/healthy-home-resources/aip-products" style={{ color: "#c6cbd6", fontSize: 14 }}>AIP Products</Link>
           <Link href="/healthy-home-resources/wellness" style={{ color: "#c6cbd6", fontSize: 14 }}>WELLness Resources</Link>
           <Link href="/healthy-home-resources/home-health-series" style={{ color: "#c6cbd6", fontSize: 14 }}>Home Health Series</Link>

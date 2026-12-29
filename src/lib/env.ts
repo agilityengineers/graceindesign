@@ -49,6 +49,21 @@ export const env = {
     smsSenderEmail: (process.env.CFT_SMS_SENDER_EMAIL || "").trim().toLowerCase(),
   },
   objectStorageBucket: process.env.REPLIT_OBJECT_STORAGE_BUCKET || "",
+  /**
+   * Cloudflare R2, where uploads live once these are set (see docs/cloudflare-storage.md). `bucket` is
+   * private (client files, paid downloads); `publicBucket` + `publicUrl` hold site images and video and
+   * are read straight from Cloudflare. Without them the site keeps using Replit Object Storage.
+   */
+  r2: {
+    accountId: (process.env.R2_ACCOUNT_ID || "").trim(),
+    accessKeyId: (process.env.R2_ACCESS_KEY_ID || "").trim(),
+    secretAccessKey: (process.env.R2_SECRET_ACCESS_KEY || "").trim(),
+    bucket: (process.env.R2_BUCKET || "").trim(),
+    publicBucket: (process.env.R2_PUBLIC_BUCKET || "").trim(),
+    publicUrl: (process.env.R2_PUBLIC_URL || "").trim().replace(/\/+$/, ""),
+  },
+  /** ThriveCart → site: the account's "secret word" (Settings → API & Webhooks), sent with every notification. */
+  thrivecartSecret: (process.env.THRIVECART_SECRET || "").trim(),
   magnificApiKey: process.env.MAGNIFIC_API_KEY || "",
   etsyShopUrl: process.env.ETSY_SHOP_URL || "https://www.etsy.com/shop/GraceInDesign",
   amazon: {

@@ -15,6 +15,8 @@ import ConfirmButton from "@/components/admin/Confirm";
 import Sortable from "@/components/admin/Sortable";
 import ImagePicker from "@/components/admin/ImagePicker";
 import { addProduct, addAmazonItem, productAction, syncProductsNow, reorderProducts } from "@/lib/actions/catalog";
+import { createShopProduct } from "@/lib/actions/store";
+import { OWN_RETAILER, formatCents, isCheckoutUrl } from "@/lib/store";
 import { relativeDay } from "@/lib/utils";
 
 export const metadata = { title: "Products" };
@@ -38,7 +40,10 @@ function ShowsOn({ shelves, featured, size = 12, hint = false }: { shelves: read
 
 export default async function ProductsAdmin({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await requireArea("products");
-  const [rows, map, paapi, shop, sp] = await Promise.all([db.select().from(products).orderBy(asc(products.sort), asc(products.id)), getMediaMap(), paapiReady(), getAmazonShop(), searchParams]);
+  const [allRows, map, paapi, shop, sp] = await Promise.all([db.select().from(products).orderBy(asc(products.sort), asc(products.id)), getMediaMap(), paapiReady(), getAmazonShop(), searchParams]);
+  // Products sold here have their own card and their own edit page; the cards below are the links to other stores.
+  const own = allRows.filter((p) => p.retailer === OWN_RETAILER);
+  const rows = allRows.filter((p) => p.retailer !== OWN_RETAILER);
   const q = (sp.q || "").trim();
   let search: { items: AmazonItem[]; total: number } | null = null; let searchError = "";
   if (paapi && q) { try { search = await searchAmazon(q); } catch (e) { searchError = (e as Error).message; } }
@@ -66,6 +71,24 @@ export default async function ProductsAdmin({ searchParams }: { searchParams: Pr
           </span>))}
         <span style={{ color: "#4b5569" }}>Tick the boxes under <strong>Shows on</strong> when you add a product or on its card. To show one of these sections on another page (say, WELLness Resources): Content → Pages → that page → Add block → “{SHELVES.wellness.name} section”.</span>
       </div>
+
+      <Card title="Sold here" sub={<>Digital products sold through this site&apos;s own shop (<Link href="/shop" target="_blank" className="link-btn">/shop ↗</Link>): ThriveCart takes the payment, the site delivers the files. Sales and reviews are under <Link href="/admin/orders" className="link-btn">Shop orders →</Link></>}>
+        <form action={createShopProduct} style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) 130px 200px auto", gap: 10, alignItems: "end" }}>
+          <Field label="Title"><input name="title" placeholder="e.g. Bathroom Safety Checklist" className="admin-input admin-input-sm" required /></Field>
+          <Field label="Price (USD)"><input name="price" inputMode="decimal" placeholder="12.00" className="admin-input admin-input-sm" /></Field>
+          <Field label="Category"><input name="category" list="pcats" placeholder="Guides & checklists" className="admin-input admin-input-sm" /></Field>
+          <button type="submit" className="btn btn-navy btn-sm" style={{ borderRadius: 8 }}>Sell a product here</button>
+        </form>
+        {own.length === 0 && <p style={{ fontSize: 13, color: "#8c95a8", margin: 0 }}>Nothing is sold here yet. Create a product above, then add its pictures, files and ThriveCart checkout link on its page. It stays hidden until you show it.</p>}
+        {own.map((p) => { const ready = p.priceCents != null && isCheckoutUrl(p.checkoutUrl); return (
+          <Link key={p.id} href={`/admin/products/${p.id}`} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 12px", borderRadius: 10, border: "1px solid #eef0f4", background: p.isActive ? "#fff" : "#f7f9fc", color: "#1a2238", textDecoration: "none" }}>
+            <img src={p.imageUrl ? resolveImg(map, p.imageUrl) : `/api/placeholder?label=${encodeURIComponent(p.title)}`} alt="" style={{ width: 56, height: 42, objectFit: "cover", borderRadius: 6, background: "#f2f4f7", flex: "none" }} />
+            <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}><strong style={{ fontSize: 13.5 }}>{p.title}</strong><span style={{ fontSize: 11.5, color: "#6b7486" }}>{[p.category, formatCents(p.priceCents) || "no price yet", p.reviews !== "(0)" ? `${p.rating} ★ ${p.reviews}` : null].filter(Boolean).join(" · ")}</span></span>
+            <span className="status-pill" style={{ background: p.isActive ? "#dcefe4" : "#f2f4f7", color: p.isActive ? "#1f6b3f" : "#6b7486" }}>{p.isActive ? "Shown" : "Hidden"}</span>
+            {!ready && <span className="status-pill" style={{ background: "#fff4d6", color: "#7a5a00" }}>{p.priceCents == null ? "Needs a price" : "Needs a checkout link"}</span>}
+            <span className="link-btn">Edit →</span>
+          </Link>); })}
+      </Card>
 
       <Card title="Add a product" sub={<>Paste a product link. We read the title, photo, price and rating from the store{paapi ? " (through the Amazon API for Amazon links)" : ""}; Amazon sometimes declines automated requests, so check the card afterwards and fill in anything missing. Choose your own photo here, or on the card later, when you'd rather not use the store's. Etsy shop: <a href={env.etsyShopUrl} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9" }}>{env.etsyShopUrl}</a></>}>
         <form action={addProduct} encType="multipart/form-data" style={{ display: "flex", flexDirection: "column", gap: 12 }}>

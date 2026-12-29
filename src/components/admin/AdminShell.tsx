@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { sql, eq, and, inArray } from "drizzle-orm";
-import { db, leads, ccResources, ccEvents, ccSubscribers, newsletterSubscribers, type User } from "@/lib/db";
+import { sql, eq, and, inArray, isNull } from "drizzle-orm";
+import { db, leads, ccResources, ccEvents, ccSubscribers, newsletterSubscribers, orders, productReviews, type User } from "@/lib/db";
 import { can, type Area } from "@/lib/auth/session";
 import AdminNav from "./AdminNav";
 
@@ -13,6 +13,7 @@ export const ADMIN_NAV: { key: string; label: string; href: string; area: Area }
   { key: "cms", label: "Content (CMS)", href: "/admin/content", area: "pages" },
   { key: "hero", label: "Hero editor", href: "/admin/hero", area: "hero" },
   { key: "products", label: "Products", href: "/admin/products", area: "products" },
+  { key: "orders", label: "Shop orders", href: "/admin/orders", area: "products" },
   { key: "rss", label: "RSS feeds", href: "/admin/rss", area: "rss" },
   { key: "events", label: "Events", href: "/admin/events", area: "caribbean" },
   { key: "caribbean", label: "Caribbean Connection", href: "/admin/caribbean", area: "caribbean" },
@@ -30,7 +31,12 @@ export default async function AdminShell({ user, active, title, subtitle, childr
     db.select({ n: sql<number>`count(*)` }).from(ccSubscribers).where(inArray(ccSubscribers.instaStatus, ["queued", "failed"])),
     db.select({ n: sql<number>`count(*)` }).from(newsletterSubscribers).where(inArray(newsletterSubscribers.instaStatus, ["queued", "failed"])),
   ]);
-  const badges: Record<string, number> = { leads: Number(nl.n), events: Number(ce.n), caribbean: Number(cr.n), newsletter: Number(ns1.n) + Number(ns2.n) };
+  // Shop: reviews waiting for approval, plus paid orders whose buyer has not been sent anything yet.
+  const [[rv], [ow]] = await Promise.all([
+    db.select({ n: sql<number>`count(*)` }).from(productReviews).where(eq(productReviews.status, "pending")),
+    db.select({ n: sql<number>`count(*)` }).from(orders).where(and(eq(orders.status, "paid"), isNull(orders.deliveredAt))),
+  ]);
+  const badges: Record<string, number> = { leads: Number(nl.n), events: Number(ce.n), caribbean: Number(cr.n), newsletter: Number(ns1.n) + Number(ns2.n), orders: Number(rv.n) + Number(ow.n) };
   const items = ADMIN_NAV.filter((n) => can(user, n.area)).map((n) => ({ ...n, badge: badges[n.key] || 0 }));
   return (
     <div className="admin-shell">
