@@ -3,6 +3,7 @@ import { cache } from "react";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, pages, pageBlocks, services, posts, products, testimonials, teamMembers, aipPartners, ccResources, ccEvents, ccCountries, rssSources, socialFeedItems, type Service } from "@/lib/db";
 import { getSettings } from "@/lib/server/settings";
+import { serviceHref } from "@/lib/service-href";
 import { getMediaMap, resolveDeep, resolveImg } from "./media";
 import { AIP_PARTNER_CATEGORIES, aipPartnerCategoryLabel, aipPartnerRelationshipLabel, isAipPartnerCategory, partnerImageKind } from "@/lib/aip-partners";
 import { UPCOMING_EVENTS_LOOKBACK_MS, upcomingEvents } from "@/lib/cc-events";
@@ -18,14 +19,8 @@ export const getSiteChrome = cache(async () => {
   return { settings, servicesNav: nav };
 });
 
-export function serviceHref(slug: string, parentSlug?: string | null) {
-  if (slug === "general") return "/services/start";
-  if (slug === "aip-partners") return "/healthy-home-resources/aip-partners";
-  if (slug === "virtual-assessment") return "/services/aging-in-place/virtual";
-  if (parentSlug) return `/services/${parentSlug}/${slug}`;
-  if (slug === "design-refresh" || slug === "model-home") return `/services/residential/${slug}`;
-  return `/services/${slug}`;
-}
+// Lives in its own import-free module so code that runs outside Next (the scheduled-job runner) can use it; re-exported here for pages.
+export { serviceHref };
 
 export const getPage = cache(async (key: string, preview = false) => {
   const page = await db.query.pages.findFirst({ where: eq(pages.key, key) });
