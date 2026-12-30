@@ -101,7 +101,7 @@ async function selfHost(url: string, title: string): Promise<string | null> {
     const ext = ct.includes("png") ? "png" : ct.includes("webp") ? "webp" : "jpg";
     const name = `${slugify(title).slice(0, 60) || "product"}.${ext}`;
     if (DRY) return `/api/media/products/${name}`;
-    const { url: served, key } = await putObject(`products/${name}`, buf);
+    const { url: served, key } = await putObject(`products/${Date.now()}-${name}`, buf);
     await db.insert(S.media).values({ name, url: served, storageKey: key, mime: ext === "jpg" ? "image/jpeg" : `image/${ext}`, size: buf.length, alt: title, usedOn: ["AIP Products"], source: "remote", remoteUrl: url });
     return served;
   } catch (e) { console.warn(`  photo for "${title}" not copied: ${(e as Error).message}`); return null; }

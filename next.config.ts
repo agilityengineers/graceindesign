@@ -37,6 +37,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Brand photos and logos: a week in the browser instead of a re-check on every page view. Give a changed file a new name.
+        source: "/assets/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800" }],
+      },
+      {
         source: "/auth/verify",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },

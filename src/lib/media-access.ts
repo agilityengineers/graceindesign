@@ -84,9 +84,12 @@ export function privateFileHeaders(key: string, mime: string): Record<string, st
   };
 }
 
+/** Public files never change under the same name, so browsers may keep them for a year. */
+export const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
 /** Headers for public site content: a stable key, so a year in every cache; shown inline under its own name. */
 export function publicFileHeaders(key: string, mime: string): Record<string, string> {
-  return { "content-type": mime, "content-disposition": `inline; filename="${mediaFileName(key)}"`, "cache-control": "public, max-age=31536000, immutable" };
+  return { "content-type": mime, "content-disposition": `inline; filename="${mediaFileName(key)}"`, "cache-control": PUBLIC_CACHE_CONTROL };
 }
 
 /** Portal page document links: hand the media route the portal token. Only internal media URLs are touched. */

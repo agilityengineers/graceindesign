@@ -1,4 +1,10 @@
 [
   { "source": "/blog", "destination": "/news" },
-  { "source": "/blog/:path*", "destination": "/news" }
+  { "source": "/blog/:path*", "destination": "/news" },
+  { "source": "/assets/aip-consult-1.png", "destination": "/assets/aip-consult-1.jpg" },
+  { "source": "/assets/aip-planning-1.png", "destination": "/assets/aip-planning-1.jpg" },
+  { "source": "/assets/com-meeting-1.png", "destination": "/assets/com-meeting-1.jpg" },
+  { "source": "/assets/pm-site-1.png", "destination": "/assets/pm-site-1.jpg" },
+  { "source": "/assets/pm-site-2.png", "destination": "/assets/pm-site-2.jpg" },
+  { "source": "/assets/studio-team.png", "destination": "/assets/studio-team.jpg" }
 ]

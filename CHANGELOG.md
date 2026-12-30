@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Lighter images, ready for Cloudflare
+- **Brand photos went from about 40 MB to under 3 MB.** Six PNG photos in `public/assets` are now JPEGs and three oversized JPEGs were resized to 2048px. Old `.png` addresses redirect (`src/lib/redirects.json`), so links saved in the database keep working. Originals stay in `design/assets`. Browsers now keep `/assets` files for a week instead of re-checking them on every page.
+- **Files on Cloudflare R2 carry a one-year cache note**, matching what the site sends today. The first copy stored them as "no-cache" (Node adds that to any `cache: "no-store"` request), which would have made browsers re-check every image on every visit. Run `npm run media:to-r2` once more after pulling this: it corrects the files in place without uploading them again.
+- **Optional photo resizing by Cloudflare** (`R2_IMAGE_RESIZE=1`, after enabling Images → Transformations): uploads are delivered at most 2000px wide in a modern format, with the originals untouched. See `docs/cloudflare-storage.md`.
+- The product import script now stores pictures under timestamped names, like every other upload, so a re-import can't leave visitors with a year-old cached picture.
+
 ## Unreleased — Scheduled jobs run again from the command line
 - **`npm run cron -- <job>` no longer crashes on start.** It had been failing with `Cannot find module 'server-only'` before any job ran: the runner reaches the consultation code, which (since the Product & Design inquiry work) reached `src/lib/data/site.ts`, a module marked `server-only`, for one small helper. That package only exists inside a Next.js build, not in the plain Node process the command runs in. The helper (`serviceHref`) now lives in its own import-free module, `src/lib/service-href.ts`; pages still import it from `@/lib/data/site` as before.
 - **What this affected:** every job behind the command, if production schedules it that way (the runbook's `npm run cron -- all` every 15 minutes): 24-hour booking reminders, email and text retries, drip sequences, webhook retries, RSS, store price refresh, social posting, HubSpot, newsletter hand-off, lead clean-up, and the shop's review requests. The HTTP route `/api/cron/<job>` was never affected. Check Admin → Client ops → Scheduled jobs for the date of the last successful run.

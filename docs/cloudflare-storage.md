@@ -27,7 +27,8 @@ Which bucket a file goes to is decided from its storage key by the same rule tha
    | `R2_PUBLIC_BUCKET` | `graceindesign-media` |
    | `R2_PUBLIC_URL` | `https://media.graceindesign.net` |
 
-5. Redeploy. Admin → Shop orders shows which store is in use.
+5. **Photo resizing (recommended, free at this size):** Cloudflare dashboard → Images → Transformations → enable it for `graceindesign.net`, **then** add the secret `R2_IMAGE_RESIZE` = `1`. In that order: with the secret on and the feature off, photos would point at an address Cloudflare doesn't answer.
+6. Redeploy. Admin → Shop orders shows which store is in use.
 
 ## Moving the existing files
 
@@ -35,7 +36,7 @@ Nothing breaks when R2 is switched on. From that moment new uploads go to R2, an
 
 ```bash
 npm run media:to-r2 -- --dry-run     # what would be copied, and to which bucket
-npm run media:to-r2                  # copy (safe to run again; skips what is already there)
+npm run media:to-r2                  # copy (safe to run again; never re-sends what is already there)
 ```
 
 Nothing is deleted from Replit Object Storage. Leave it in place until you have checked the site, then empty it at leisure.
@@ -43,6 +44,8 @@ Nothing is deleted from Replit Object Storage. Leave it in place until you have 
 ## What changes for visitors
 
 - **Images and video:** stored links stay `/api/media/<key>`. For a public file that has reached R2, the site answers with a redirect to `https://media.graceindesign.net/<key>`, and the browser fetches it from Cloudflare (byte ranges included, which is what video players need). SVGs keep being served by the site, where a stricter security header applies to them.
+- **Photos, with `R2_IMAGE_RESIZE` on:** the redirect goes through Cloudflare's resizer (`media.graceindesign.net/cdn-cgi/image/…/<key>`), which sends a copy at most 2000px wide in the smallest format the visitor's browser reads. The full-size original stays in the bucket. Only JPG, PNG and WebP go this way. Cloudflare's free plan covers 5,000 different resized photos a month, and the site asks for one size per photo; past the limit visitors get the original and nothing is charged.
+- **Caching:** public files are stored with a note telling browsers to keep them for a year, which is safe because every upload gets a new, timestamped name. Files copied before December 30, 2026 were stored as "no-cache" by mistake; run `npm run media:to-r2` once more to correct them in place (it reports them as *relabeled*).
 - **Paid downloads:** the order page's Download button goes to the site, which checks the order and redirects to a signed R2 link valid for five minutes, with the file's proper name.
 - **Client documents** (`leads/`, `projects/`): still streamed through the site after the sign-in or portal check, exactly as before; only where the bytes are kept changes.
 
@@ -53,5 +56,6 @@ Set only the first four secrets and everything is stored in the private bucket. 
 ## Limits and notes
 
 - Uploads still pass through the site in 8 MB pieces (the host refuses larger requests), so one file is capped at 100 MB. Uploading straight from the browser to R2 would lift that; it is a follow-up.
+- The brand photos and logos in `public/assets` are part of the site's code and stay on Replit. They are compressed there (full-size originals: `design/assets`) and kept by browsers for a week. When you change one, give it a new file name.
 - Requests to R2 are signed in-house (`src/lib/r2-sign.ts`, AWS Signature V4, checked against AWS's published examples in `tests/r2-sign.test.ts`) rather than through an SDK.
 - R2's free allowance covers 10 GB of storage and millions of reads a month; check Cloudflare's current pricing before relying on a figure.
