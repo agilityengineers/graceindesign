@@ -61,6 +61,8 @@ export const env = {
     bucket: (process.env.R2_BUCKET || "").trim(),
     publicBucket: (process.env.R2_PUBLIC_BUCKET || "").trim(),
     publicUrl: (process.env.R2_PUBLIC_URL || "").trim().replace(/\/+$/, ""),
+    /** Let Cloudflare shrink photos on the way out. Only after Transformations is enabled for the zone, or every photo breaks. */
+    imageResize: /^(1|true|yes|on)$/i.test((process.env.R2_IMAGE_RESIZE || "").trim()),
   },
   /** ThriveCart → site: the account's "secret word" (Settings → API & Webhooks), sent with every notification. */
   thrivecartSecret: (process.env.THRIVECART_SECRET || "").trim(),

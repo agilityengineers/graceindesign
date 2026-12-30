@@ -1,6 +1,6 @@
 import { and, eq, or } from "drizzle-orm";
 import { db, documents } from "@/lib/db";
-import { getObject, mimeFromName, publicFileUrl } from "@/lib/server/storage";
+import { getObject, mimeFromName, publicImageUrl } from "@/lib/server/storage";
 import { getCurrentUser, can } from "@/lib/auth/session";
 import { loadPortal } from "@/lib/server/portal";
 import { classifyMediaKey, isPrivateMedia, parseByteRange, portalMayOpen, privateFileHeaders, publicFileHeaders, type MediaKind } from "@/lib/media-access";
@@ -26,7 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
   if (kind === "store") return new Response("Not found", { status: 404 });
   // SVGs stay on this origin, where the restrictive Content-Security-Policy below applies to them.
   if (kind === "public" && !key.toLowerCase().endsWith(".svg")) {
-    const direct = await publicFileUrl(key);
+    const direct = await publicImageUrl(key);
     if (direct) return new Response(null, { status: 302, headers: { location: direct, "cache-control": "public, max-age=3600" } });
   }
   if (isPrivateMedia(kind)) {

@@ -18,7 +18,7 @@
 import fs from "fs/promises";
 import path from "path";
 import { env } from "@/lib/env";
-import { safeKey, isPublicStorageKey } from "@/lib/media-access";
+import { safeKey, isPublicStorageKey, PUBLIC_CACHE_CONTROL } from "@/lib/media-access";
 import { signHeaders, presignUrl, payloadHash, attachmentDisposition, EMPTY_SHA256, type S3Credentials, type S3Target } from "@/lib/r2-sign";
 
 export { safeKey };
@@ -66,16 +66,34 @@ const r2Target = (): S3Target => ({ host: `${env.r2.accountId}.r2.cloudflarestor
 /** Site content goes to the public bucket when there is one; everything else (and everything, when there isn't) to the private bucket. */
 export function r2BucketFor(key: string) { return env.r2.publicBucket && isPublicStorageKey(key) ? env.r2.publicBucket : env.r2.bucket; }
 
-async function r2Request(method: string, bucket: string, key: string, body?: Buffer, contentType?: string) {
+async function r2Request(method: string, bucket: string, key: string, body?: Buffer, extra: Record<string, string> = {}) {
   const target = r2Target();
   const objectPath = `/${bucket}/${key}`;
-  const extra: Record<string, string> = contentType ? { "content-type": contentType } : {};
   const headers = signHeaders({ method, path: objectPath, headers: extra, bodyHash: body ? payloadHash(body) : EMPTY_SHA256, creds: r2Creds(), target });
   const url = `https://${target.host}${objectPath.split("/").map(encodeURIComponent).join("/")}`;
   return fetch(url, { method, headers, body: body ? new Uint8Array(body) : undefined, cache: "no-store" });
 }
+/**
+ * What R2 stores alongside a file and repeats to browsers. Public files are read straight from Cloudflare, so
+ * the "keep this for a year" note has to travel with them. Safe because an upload's name carries its timestamp:
+ * a replacement always gets a new address. Left unset, fetch's own `cache: "no-store"` would be sent, and stored,
+ * as "no-cache", and every visitor would re-check every image on every page.
+ */
+function storedHeaders(key: string): Record<string, string> {
+  const type = { "content-type": mimeFromName(key) };
+  return isPublicStorageKey(key) ? { ...type, "cache-control": PUBLIC_CACHE_CONTROL } : type;
+}
+/** Rewrites what is stored alongside a file by copying it onto itself inside R2; the bytes never leave Cloudflare. */
+async function r2Relabel(key: string) {
+  const bucket = r2BucketFor(key);
+  const source = `/${bucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
+  const res = await r2Request("PUT", bucket, key, undefined, { ...storedHeaders(key), "x-amz-copy-source": source, "x-amz-metadata-directive": "REPLACE" });
+  const text = await res.text();
+  // S3-style copies can report a failure inside a 200 answer.
+  if (!res.ok || text.includes("<Error>")) throw new Error(`Cloudflare R2 relabel failed (${res.status}): ${text.slice(0, 200)}`);
+}
 async function r2Put(key: string, bytes: Buffer) {
-  const res = await r2Request("PUT", r2BucketFor(key), key, bytes, mimeFromName(key));
+  const res = await r2Request("PUT", r2BucketFor(key), key, bytes, storedHeaders(key));
   if (!res.ok) throw new Error(`Cloudflare R2 upload failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
   if (isPublicStorageKey(key)) rememberInR2(key);
 }
@@ -103,6 +121,20 @@ export async function publicFileUrl(key: string): Promise<string | null> {
     rememberInR2(k);
   }
   return `${env.r2.publicUrl}/${k.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+// One size for everything keeps the count of resized versions (what Cloudflare meters) at one per photo.
+// `format=auto` sends WebP or AVIF to browsers that read them; `onerror=redirect` falls back to the original.
+const RESIZE_OPTIONS = "width=2000,fit=scale-down,quality=82,format=auto,onerror=redirect";
+
+/**
+ * Where a page should load a public file from. With R2_IMAGE_RESIZE on, photos go through Cloudflare's
+ * resizer, which leaves the original in the bucket untouched; everything else gets its plain address.
+ */
+export async function publicImageUrl(key: string): Promise<string | null> {
+  const direct = await publicFileUrl(key);
+  if (!direct || !env.r2.imageResize || !/\.(jpe?g|png|webp)$/i.test(key)) return direct;
+  return `${env.r2.publicUrl}/cdn-cgi/image/${RESIZE_OPTIONS}${direct.slice(env.r2.publicUrl.length)}`;
 }
 
 /**
@@ -142,12 +174,19 @@ export async function listLegacyKeys(): Promise<string[]> {
   return out;
 }
 
-/** Copy one file from the old store to R2 unless it is already there. Used by scripts/media-to-r2.ts. */
-export async function copyLegacyToR2(key: string): Promise<"copied" | "already there" | "missing"> {
+/**
+ * Copy one file from the old store to R2 unless it is already there. A public file that is there without the
+ * year-long cache note (copied before the note existed) has it corrected in place. Used by scripts/media-to-r2.ts.
+ */
+export async function copyLegacyToR2(key: string): Promise<"copied" | "relabeled" | "already there" | "missing"> {
   if (!r2Ready()) throw new Error("Cloudflare R2 is not set up (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET)");
   const k = safeKey(key);
   const head = await r2Request("HEAD", r2BucketFor(k), k);
-  if (head.ok) return "already there";
+  if (head.ok) {
+    if (!isPublicStorageKey(k) || head.headers.get("cache-control") === PUBLIC_CACHE_CONTROL) return "already there";
+    await r2Relabel(k);
+    return "relabeled";
+  }
   const bytes = await legacyGet(k);
   if (!bytes) return "missing";
   await r2Put(k, bytes);
