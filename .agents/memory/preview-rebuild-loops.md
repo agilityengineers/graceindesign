@@ -32,3 +32,9 @@ Verify publishing with a clean production install and uncached build in an isola
 **Why:** A warm build passed despite a firewall-blocked locked dependency and a Google Fonts response the Next.js loader could not parse. Keep fonts bundled rather than relying on build-time downloads.
 
 **How to apply:** Include pending workspace changes in the copy and use the configured publishing command without disturbing live preview dependencies.
+
+After GitHub pulls that introduce migrations, verify development has actually applied them before checking the publish diff.
+
+**Why:** A running preview has twice picked up new queries without running development setup. A zero diff can mean both databases are equally behind the code, even when compilation passes.
+
+**How to apply:** Compare the migration journal with development, restart the existing development workflow for pending updates, then check the affected routes and the production schema diff before recommending publish.
