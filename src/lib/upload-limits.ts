@@ -18,6 +18,13 @@ export function uploadMaxBytes(file: { name: string; type: string }) {
   return (isPdf ? PDF_UPLOAD_MAX_MB : MEDIA_UPLOAD_MAX_MB) * MB;
 }
 
+/** The files buyers pay for (src/lib/store.ts): any type, up to the same 100 MB the piece-by-piece upload is sized for. */
+export const PRODUCT_FILE_UPLOAD_MAX_MB = 100;
+export function productFileUploadError(file: { size: number }): string | null {
+  if (!file.size) return "Choose a file first";
+  return file.size > PRODUCT_FILE_UPLOAD_MAX_MB * MB ? `File is larger than ${PRODUCT_FILE_UPLOAD_MAX_MB} MB` : null;
+}
+
 export function mediaUploadError(file: { name: string; type: string; size: number }): string | null {
   if (!file.size) return "Choose a file first";
   const max = uploadMaxBytes(file);
@@ -32,7 +39,7 @@ export function mediaUploadError(file: { name: string; type: string; size: numbe
  */
 export const UPLOAD_PART_BYTES = 8 * MB;
 /** Enough parts for the largest allowed file, with a little headroom. */
-export const UPLOAD_MAX_PARTS = Math.ceil((Math.max(PDF_UPLOAD_MAX_MB, VIDEO_UPLOAD_MAX_MB) * MB) / UPLOAD_PART_BYTES) + 1;
+export const UPLOAD_MAX_PARTS = Math.ceil((Math.max(PDF_UPLOAD_MAX_MB, VIDEO_UPLOAD_MAX_MB, PRODUCT_FILE_UPLOAD_MAX_MB) * MB) / UPLOAD_PART_BYTES) + 1;
 /** Storage folder for pieces awaiting assembly. Never served: see classifyMediaKey in media-access.ts. */
 export const UPLOAD_PARTS_ROOT = "uploads-tmp";
 

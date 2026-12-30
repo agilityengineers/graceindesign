@@ -14,8 +14,9 @@ import { dispatchDueSocialPosts, syncSocialFeeds } from "@/lib/server/social";
 import { runHubspotSync } from "@/lib/server/hubspot";
 import { syncPendingSubscribers } from "@/lib/server/insta-newsletter";
 import { purgeExpiredLeads } from "@/lib/server/lead-stages";
+import { sendReviewRequests } from "@/lib/server/store";
 
-export const JOBS = ["reminders", "rss", "etsy", "social", "drips", "webhooks", "outbox", "hubspot", "newsletter", "lead_cleanup", "all"] as const;
+export const JOBS = ["reminders", "rss", "etsy", "social", "drips", "webhooks", "outbox", "hubspot", "newsletter", "lead_cleanup", "store", "all"] as const;
 export type Job = (typeof JOBS)[number];
 
 export async function runJob(job: Job): Promise<Record<string, unknown>> {
@@ -66,5 +67,7 @@ const JOB_FNS: Record<Exclude<Job, "all">, () => Promise<Record<string, unknown>
   async hubspot() { return await runHubspotSync(); },
   // Website sign-ups that did not reach Insta-Newsletter on the spot (outage, rate limit, key fixed later).
   async newsletter() { return await syncPendingSubscribers(); },
+  // The shop: ask buyers for a review a week after their files went out (once per order).
+  async store() { return { reviewRequests: await sendReviewRequests() }; },
 };
 export { socialPosts };

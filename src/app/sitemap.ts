@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
-import { db, pages, posts, services, ccEvents } from "@/lib/db";
+import { db, pages, posts, services, ccEvents, products } from "@/lib/db";
 import { eventPath } from "@/lib/events";
 import { serviceHref } from "@/lib/data/site";
 
@@ -30,6 +30,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     out.push({ url: url("/events"), changeFrequency: "weekly", priority: 0.6 });
     const eventRows = await db.select({ slug: ccEvents.slug, updatedAt: ccEvents.updatedAt }).from(ccEvents).where(and(eq(ccEvents.status, "published"), isNotNull(ccEvents.slug))).orderBy(desc(ccEvents.startsAt)).limit(500);
     for (const e of eventRows) out.push({ url: url(eventPath(e.slug!)), lastModified: e.updatedAt, changeFrequency: "weekly", priority: 0.6 });
+    const shopRows = await db.select({ slug: products.slug, updatedAt: products.updatedAt }).from(products).where(and(eq(products.retailer, "own"), eq(products.isActive, true), isNotNull(products.slug))).orderBy(asc(products.sort));
+    if (shopRows.length) out.push({ url: url("/shop"), changeFrequency: "weekly", priority: 0.8 });
+    for (const p of shopRows) out.push({ url: url(`/shop/${p.slug}`), lastModified: p.updatedAt, changeFrequency: "monthly", priority: 0.7 });
   } catch (e) {
     console.error("[sitemap] database unavailable, serving the homepage only:", (e as Error).message);
     if (out.length === 0) out.push({ url: url("/"), priority: 1 });

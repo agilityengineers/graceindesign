@@ -4,7 +4,7 @@ import type { MetadataRoute } from "next";
 export default function robots(): MetadataRoute.Robots {
   const base = (process.env.BASE_URL || "http://localhost:5000").replace(/\/$/, "");
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/auth/", "/login", "/portal/", "/proposal/", "/booking/", "/roadmap", "/unsubscribe", "/p/*?preview=", "/*?preview=1", "/events/*/register"] }],
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/auth/", "/login", "/portal/", "/proposal/", "/booking/", "/roadmap", "/unsubscribe", "/shop/order/", "/p/*?preview=", "/*?preview=1", "/events/*/register"] }],
     sitemap: `${base}/sitemap.xml`,
   };
 }

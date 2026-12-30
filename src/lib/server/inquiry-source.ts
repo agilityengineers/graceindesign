@@ -9,7 +9,7 @@
  */
 import { and, eq } from "drizzle-orm";
 import { db, pageBlocks, pages, posts, services } from "@/lib/db";
-import { serviceHref } from "@/lib/data/site";
+import { serviceHref } from "@/lib/service-href"; // not "@/lib/data/site": that module is server-only, and this file is reached by `npm run cron`
 import { featuredEpisodeOf, carouselEpisodesOf, type Episode } from "@/lib/episodes";
 import { parseRef, formatRef, toPostInquiry, videoAnchor, episodeLabel } from "@/lib/product-inquiry";
 

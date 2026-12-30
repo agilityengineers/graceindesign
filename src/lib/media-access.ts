@@ -4,11 +4,13 @@
  *
  * Picture the key's first folder as the label on a filing cabinet. The `leads/` and `projects/`
  * drawers are locked — a team sign-in opens them, and a client's portal token opens the documents
- * attached to their project — while every other drawer holds site content and stays open.
+ * attached to their project — while every other drawer holds site content and stays open. The
+ * `store/` drawer (the files buyers pay for) has no handle on this side at all: it only opens through
+ * a buyer's order link (src/app/api/shop/download).
  * The route in src/app/api/media/[...key]/route.ts applies these rules.
  */
 
-export type MediaKind = "public" | "lead" | "lead_photo" | "project" | "invalid";
+export type MediaKind = "public" | "lead" | "lead_photo" | "project" | "store" | "invalid";
 export type MediaClass = { kind: MediaKind; key: string };
 
 /** Storage key character rule: letters, digits, `.`, `_`, `/`, `-`; anything else becomes a dash. */
@@ -29,11 +31,22 @@ export function classifyMediaKey(raw: string): MediaClass {
   if (root === "uploads-tmp") return { kind: "invalid", key };
   if (root === "leads") return { kind: second === "photos" ? "lead_photo" : "lead", key };
   if (root === "projects") return { kind: "project", key };
+  // Paid downloads (STORE_FILES_ROOT in src/lib/store.ts): never served by the media route, whoever asks.
+  if (root === "store") return { kind: "store", key };
   return { kind: "public", key };
 }
 
 export function isPrivateMedia(kind: MediaKind) {
   return kind === "lead" || kind === "lead_photo" || kind === "project";
+}
+
+/**
+ * Whether a stored object may sit in the public Cloudflare bucket, where anyone with the address can
+ * read it. Only site content qualifies; client files, paid downloads and half-finished uploads stay in
+ * the private bucket. Fails closed: an odd-looking key is treated as private.
+ */
+export function isPublicStorageKey(raw: string) {
+  return classifyMediaKey(raw).kind === "public";
 }
 
 /** Portal clients may open lead and project documents attached to their project; consultation photos stay with the team. */

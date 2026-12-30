@@ -22,6 +22,7 @@
     "content:products": "tsx scripts/import-products.ts",
     "cron": "tsx scripts/cron.ts",
     "media:fetch": "tsx scripts/fetch-media.ts",
+    "media:to-r2": "tsx scripts/media-to-r2.ts",
     "test": "playwright test",
     "test:log-redaction": "node --test tests/log-redaction.test.mjs",
     "test:outbox-privacy": "tsx --test tests/outbox-privacy.test.ts",
@@ -43,6 +44,9 @@
     "test:walkthrough": "tsx --test tests/walkthrough.test.ts tests/base-url.test.ts tests/communication-brand.test.ts",
     "test:image-signature": "tsx --test tests/image-signature.test.ts",
     "test:product-inquiry": "tsx --test tests/product-inquiry.test.ts",
+    "test:cron": "tsx --test tests/cron-runner.test.ts",
+    "test:store": "tsx --test tests/store.test.ts tests/r2-sign.test.ts tests/storage-r2.test.ts",
+    "test:shop": "node tests/shop-smoke.mjs",
     "test:notifications": "tsx --test tests/email-senders.test.ts tests/cft-launch-token.test.ts tests/slack-payload.test.ts tests/cft-sms-contract.test.ts",
     "verify": "npm run typecheck && npm run lint && npm run build"
   },

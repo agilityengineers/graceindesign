@@ -7,7 +7,7 @@ import { useConsult } from "./ConsultContext";
 export type NavService = { slug: string; title: string; href: string; children: { slug: string; title: string; href: string }[] };
 export type NavActive = "home" | "about" | "services" | "hbd" | "caribbean" | "news" | "none";
 
-export default function SiteNav({ label, active, sourceKey, phone, email, services }: { label: string; active: NavActive; sourceKey: string; phone: string; email: string; services: NavService[] }) {
+export default function SiteNav({ label, active, sourceKey, phone, email, services, shop = false }: { label: string; active: NavActive; sourceKey: string; phone: string; email: string; services: NavService[]; /** The site's own shop has products to show. */ shop?: boolean }) {
   const { open } = useConsult();
   const [mobile, setMobile] = useState(false);
   const [dd, setDd] = useState<"svc" | "hbd" | null>(null);
@@ -19,6 +19,7 @@ export default function SiteNav({ label, active, sourceKey, phone, email, servic
   }, [mobile]);
   const cls = (k: NavActive) => `nav-link${active === k ? " is-active" : ""}`;
   const hhr = [
+    ...(shop ? [["Shop", "Guides and checklists to download", "/shop"]] : []),
     ["AIP Products", "Aging In Place essentials from our shop", "/healthy-home-resources/aip-products"],
     ["WELLness Resources", "Guides for healthier living spaces", "/healthy-home-resources/wellness"],
     ["Home Health Series", "Articles & videos on home wellness", "/healthy-home-resources/home-health-series"],
