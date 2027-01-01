@@ -28,13 +28,16 @@ Sign in at `/login` with `info@graceindesign.net` or `emailme@clarencewilliams.c
 | `npm run db:seed [-- --force | --if-empty | --demo]` | Seed site content (force = wipe first; if-empty = skip when data exists; demo = also plant sample leads, projects, team accounts and subscribers) |
 | `npm run content:launch [-- --dry-run | --ops]` | Apply the October 2026 pre-launch content corrections to an already-seeded database without wiping it (dry-run prints the changes; ops also removes sample operations data). See `docs/launch-content.md` |
 | `npm run content:products [-- --dry-run | --images | --refresh]` | Add the seeded product listings (`src/lib/seed-data/products.ts`), the store-neutral AIP Products wording and the WELLness-Products section on Healthy Home Resources to an already-seeded database, matched by URL so admin edits survive. See `docs/products.md` |
+| `npm run content:shop [-- --dry-run]` | Point the links saved in a live database at `/shop` instead of the Etsy shop, set up the Healthy Home Series card and video page buttons, and list any wording that still says Etsy (changes no sentences or products; safe to repeat) |
 | `npm run db:reset` | Drop everything |
-| `npm run cron -- <job>` | Run a scheduled job (`reminders`, `rss`, `etsy`, `social`, `drips`, `webhooks`, `outbox`, `hubspot`, `newsletter`, `all`) |
+| `npm run cron -- <job>` | Run a scheduled job (`reminders`, `rss`, `listings`, `social`, `drips`, `webhooks`, `outbox`, `hubspot`, `newsletter`, `all`) |
 | `npm run media:fetch` | Download generated/stock imagery into `public/media/` |
 | `npm run verify` | Typecheck + lint + production build |
 | `npm run test:notifications` | Unit tests for sender routing, Call Flow Tracker tokens and Slack payloads |
 | `npm run test:amazon` | Unit tests for Amazon link/ASIN/cart helpers and the Product Advertising API request signing |
 | `npm run test:shelves` | Unit tests for the named product shelves (WELLness-Products) and the Healthy Home Resources seed |
+| `npm run test:shop-links` | Unit tests for the card links, page header button, menu labels, retired Etsy products and the `content:shop` rules |
+| `npm run test:shop-links-admin` | Browser test of the same things edited through the admin, against a running dev server (puts the rows it edits back) |
 | `npm run test:aip-partners` | Unit tests for the AIP Partners directory: categories, relationships and the website check |
 | `npm run test:cc-events` | Unit tests for the Community Events rule: a past event leaves the public page at midnight in its own time zone |
 | `npm run test:newsletter` | Unit tests for the newsletter hand-off to Insta-Newsletter: request body, status vocabulary, filters, CSV export |

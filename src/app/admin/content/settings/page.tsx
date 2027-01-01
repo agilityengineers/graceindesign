@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { requireArea, can } from "@/lib/auth/session";
 import { db, users, integrations, USER_ROLES, USER_ROLE_LABELS } from "@/lib/db";
@@ -7,20 +8,23 @@ import { Card, Avatar, StatusPill } from "@/components/admin/ui";
 import Toast from "@/components/admin/Toast";
 import ConfirmButton from "@/components/admin/Confirm";
 import ContentTabs from "@/components/admin/ContentTabs";
-import { saveContactSettings, saveSocialLinks, removeSocialLink, inviteUser, updateUser, integrationAction, integrationLiveStatus, saveAmazonSettings, saveGoogleSettings } from "@/lib/actions/settings";
+import { saveContactSettings, saveSocialLinks, removeSocialLink, inviteUser, updateUser, integrationAction, integrationLiveStatus, saveAmazonSettings, saveGoogleSettings, saveNavLabels, saveShopPage } from "@/lib/actions/settings";
 import { env } from "@/lib/env";
 import { relativeDay } from "@/lib/utils";
 import { ensureInstaIntegrationRow } from "@/lib/server/insta-newsletter";
 import { reviewUrl, trackedProfileWebsiteUrl } from "@/lib/google";
+import { NAV_LABEL_FIELDS, NAV_LABEL_DEFAULTS, SHOP_PAGE_DEFAULTS, navLabels, shopPageText, labelMax } from "@/lib/site-labels";
 
 export const metadata = { title: "Site settings" };
 export const dynamic = "force-dynamic";
-const ENV_HINTS: Record<string, string> = { insta_newsletter: "INSTA_NEWSLETTER_URL + INSTA_NEWSLETTER_API_KEY, or paste the key under Admin → Newsletter → Insta-Newsletter", sendgrid: "SENDGRID_API_KEY, EMAIL_FROM_NOREPLY / _SUPPORT / _CONSULTATION / _NEWSLETTER", twilio: "via Call Flow Tracker: CFT_URL, CFT_MASTER_DASHBOARD_SECRET, CFT_SMS_FROM — or direct: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER", cft: "CFT_URL, CFT_MASTER_DASHBOARD_SECRET (sign-in + SMS), CFT_WEBHOOK_SECRET (events), CFT_SSO_SECRET (CFT → here)", slack: "SLACK_WEBHOOK_URL (Slack → Apps → Incoming Webhooks)", etsy: "none — listings are read from public pages (ETSY_API_KEY optional)", amazon: "AMAZON_ASSOCIATE_TAG (or Site settings → Amazon shop); AMAZON_PAAPI_ACCESS_KEY + AMAZON_PAAPI_SECRET_KEY for Amazon search and live prices", rss: "none", magnific: "MAGNIFIC_API_KEY", meta: "META_APP_ID, META_APP_SECRET + connect under Social media", linkedin: "LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET", pinterest: "PINTEREST_APP_ID, PINTEREST_APP_SECRET", youtube: "YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET", stripe: "STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET", esign: "built-in click-to-sign; DROPBOX_SIGN_API_KEY optional", hubspot: "HUBSPOT_ACCESS_TOKEN" };
+const ENV_HINTS: Record<string, string> = { insta_newsletter: "INSTA_NEWSLETTER_URL + INSTA_NEWSLETTER_API_KEY, or paste the key under Admin → Newsletter → Insta-Newsletter", sendgrid: "SENDGRID_API_KEY, EMAIL_FROM_NOREPLY / _SUPPORT / _CONSULTATION / _NEWSLETTER", twilio: "via Call Flow Tracker: CFT_URL, CFT_MASTER_DASHBOARD_SECRET, CFT_SMS_FROM — or direct: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER", cft: "CFT_URL, CFT_MASTER_DASHBOARD_SECRET (sign-in + SMS), CFT_WEBHOOK_SECRET (events), CFT_SSO_SECRET (CFT → here)", slack: "SLACK_WEBHOOK_URL (Slack → Apps → Incoming Webhooks)", amazon: "AMAZON_ASSOCIATE_TAG (or Site settings → Amazon shop); AMAZON_PAAPI_ACCESS_KEY + AMAZON_PAAPI_SECRET_KEY for Amazon search and live prices", rss: "none", magnific: "MAGNIFIC_API_KEY", meta: "META_APP_ID, META_APP_SECRET + connect under Social media", linkedin: "LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET", pinterest: "PINTEREST_APP_ID, PINTEREST_APP_SECRET", youtube: "YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET", stripe: "STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET", esign: "built-in click-to-sign; DROPBOX_SIGN_API_KEY optional", hubspot: "HUBSPOT_ACCESS_TOKEN" };
 
 export default async function SettingsAdmin() {
   const user = await requireArea("pages");
   await ensureInstaIntegrationRow();
-  const [s, team, ints] = await Promise.all([getSettings(["contact", "footer", "social_links", "seo", "amazon", "google"]), db.select().from(users).orderBy(asc(users.name)), db.select().from(integrations).orderBy(asc(integrations.phase), asc(integrations.id))]);
+  const [s, team, allInts] = await Promise.all([getSettings(["contact", "footer", "social_links", "seo", "amazon", "google", "nav_labels", "shop_page"]), db.select().from(users).orderBy(asc(users.name)), db.select().from(integrations).orderBy(asc(integrations.phase), asc(integrations.id))]);
+  const ints = allInts.filter((i) => i.key !== "etsy"); // retired; the row stays in the database as a record
+  const labels = navLabels(s.nav_labels); const shopText = shopPageText(s.shop_page);
   const live = await Promise.all(ints.map((i) => integrationLiveStatus(i.key)));
   const manageUsers = can(user, "users");
   const g = s.google;
@@ -63,6 +67,28 @@ export default async function SettingsAdmin() {
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>{s.social_links.map((l, i) => <form key={i} action={removeSocialLink}><input type="hidden" name="index" value={i} /><ConfirmButton message={`Remove ${l.name}?`}>Remove {l.name}</ConfirmButton></form>)}</div>
         </Card>
       </div>
+      <Card title="Menu & footer labels" sub="The names visitors see in the top menu, the phone menu and the footer. Changes go live as soon as you save. Clear a box to go back to the standard wording. Short names keep the menu on one line. The links themselves don't change.">
+        <form action={saveNavLabels} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          {NAV_LABEL_FIELDS.map((g) => (
+            <fieldset key={g.title} style={{ border: 0, padding: 0, margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 10 }}>
+              <legend className="label-caps" style={{ fontSize: 11, fontWeight: 700, marginBottom: 6 }}>{g.title}</legend>
+              {g.fields.map((f) => <label key={f.key} className="label label-caps">{f.label}<input name={f.key} defaultValue={labels[f.key]} placeholder={NAV_LABEL_DEFAULTS[f.key]} maxLength={labelMax(f.key)} className="admin-input admin-input-sm" /></label>)}
+            </fieldset>))}
+          <p style={{ fontSize: 11.5, color: "#6b7486", margin: 0 }}>The “Video series” name is also used in the empty News &amp; Insights message and as the source on new leads from that page. The page&apos;s own title, heading and breadcrumb are under Content → Pages → Home Health Series.</p>
+          <button type="submit" className="btn btn-navy btn-xs" style={{ borderRadius: 8, alignSelf: "flex-start" }}>Save labels</button>
+        </form>
+      </Card>
+      <Card title="Shop page" sub={<>The wording at the top of <Link href="/shop" target="_blank" className="link-btn">/shop ↗</Link> and what search engines show for it. Products themselves are under Admin → Products. Clear a box to go back to the standard wording.</>}>
+        <form action={saveShopPage} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <label className="label label-caps">Small line above the heading<input name="eyebrow" defaultValue={shopText.eyebrow} placeholder={SHOP_PAGE_DEFAULTS.eyebrow} maxLength={60} className="admin-input admin-input-sm" /></label>
+          <label className="label label-caps">Heading<input name="title" defaultValue={shopText.title} placeholder={SHOP_PAGE_DEFAULTS.title} maxLength={120} className="admin-input admin-input-sm" /></label>
+          <label className="label label-caps" style={{ gridColumn: "1/-1" }}>Introduction<textarea name="intro" rows={2} defaultValue={shopText.intro} placeholder={SHOP_PAGE_DEFAULTS.intro} maxLength={500} className="admin-input" /></label>
+          <label className="label label-caps" style={{ gridColumn: "1/-1" }}>Message while the shop has no products<input name="emptyMessage" defaultValue={shopText.emptyMessage} placeholder={SHOP_PAGE_DEFAULTS.emptyMessage} maxLength={300} className="admin-input admin-input-sm" /></label>
+          <label className="label label-caps">Search title<input name="seoTitle" defaultValue={shopText.seoTitle} placeholder={SHOP_PAGE_DEFAULTS.seoTitle} maxLength={120} className="admin-input admin-input-sm" /></label>
+          <label className="label label-caps" style={{ gridColumn: "1/-1" }}>Search description<textarea name="seoDescription" rows={2} defaultValue={shopText.seoDescription} placeholder={SHOP_PAGE_DEFAULTS.seoDescription} maxLength={320} className="admin-input" /></label>
+          <button type="submit" className="btn btn-navy btn-xs" style={{ borderRadius: 8, justifySelf: "start" }}>Save shop page</button>
+        </form>
+      </Card>
       <Card title="Amazon shop" sub="Your Associates tracking id goes on every Amazon product link and powers the “Add to Amazon cart” buttons on product cards. Product shelves can be placed on any page in Content → Pages.">
         <form action={saveAmazonSettings} style={{ display: "grid", gridTemplateColumns: "minmax(0, 320px) auto auto", gap: 14, alignItems: "end" }}>
           <label className="label label-caps">Associates tracking id<input name="associateTag" defaultValue={s.amazon.associateTag} placeholder={env.amazon.partnerTag || "e.g. graceindesign-20"} className="admin-input admin-input-sm" /></label>

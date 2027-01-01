@@ -22,7 +22,7 @@ export const BASE_FIELDS: SeedField[] = [
   { key: "decision", label: "Who else is involved in the decision?", type: "select", options: ["Just me", "Spouse / partner", "Family member", "Business partner", "Board / committee"], step: "project" },
   { key: "photos", label: "Photos of the space (optional)", type: "upload", step: "project" },
   { key: "notes", label: "Tell us about your project", type: "textarea", step: "project" },
-  { key: "source", label: "How did you hear about us?", type: "select", options: ["Google search", "Referral", "Social media", "Etsy shop", "Event or workshop", "Other"], step: "review" },
+  { key: "source", label: "How did you hear about us?", type: "select", options: ["Google search", "Referral", "Social media", "Online shop", "Event or workshop", "Other"], step: "review" },
   { key: "consent", label: "I agree to be contacted by email or text about my request", type: "consent", required: true, step: "review" },
 ];
 export const PATH_FIELDS: Record<string, SeedField[]> = {

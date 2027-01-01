@@ -6,11 +6,12 @@ import { getSettings } from "@/lib/server/settings";
 import { serviceHref } from "@/lib/service-href";
 import { getMediaMap, resolveDeep, resolveImg } from "./media";
 import { AIP_PARTNER_CATEGORIES, aipPartnerCategoryLabel, aipPartnerRelationshipLabel, isAipPartnerCategory, partnerImageKind } from "@/lib/aip-partners";
+import { isRetiredListing } from "@/lib/retailers";
 import { UPCOMING_EVENTS_LOOKBACK_MS, upcomingEvents } from "@/lib/cc-events";
 
 export const getSiteChrome = cache(async () => {
   const [settings, svc] = await Promise.all([
-    getSettings(["contact", "footer", "social_links", "consult_form", "social", "google", "seo"]),
+    getSettings(["contact", "footer", "social_links", "consult_form", "social", "google", "seo", "nav_labels"]),
     db.select({ slug: services.slug, title: services.title, parentId: services.parentId, id: services.id, navGroup: services.navGroup, sort: services.sort, status: services.status }).from(services).orderBy(asc(services.sort)),
   ]);
   const published = svc.filter((s) => s.status === "published");
@@ -70,7 +71,8 @@ export const getPost = cache(async (slug: string) => {
 
 export const getProducts = cache(async (featuredOnly = false) => {
   const map = await getMediaMap();
-  const rows = await db.select().from(products).where(featuredOnly ? and(eq(products.isActive, true), eq(products.featured, true)) : eq(products.isActive, true)).orderBy(asc(products.sort), asc(products.id));
+  // Retired (Etsy) listings stay in the catalog as records but never reach a public page, whatever their "shown" switch says.
+  const rows = (await db.select().from(products).where(featuredOnly ? and(eq(products.isActive, true), eq(products.featured, true)) : eq(products.isActive, true)).orderBy(asc(products.sort), asc(products.id))).filter((p) => !isRetiredListing(p));
   return rows.map((p) => ({ ...p, imageUrl: resolveDeep(map, p.imageUrl) }));
 });
 

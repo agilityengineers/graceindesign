@@ -112,7 +112,7 @@ export const POSTS: readonly SeedPost[] = [
 /** No seeded regional headlines: regional news comes only from the RSS sources once they sync (Caribbean Connection → Sources). */
 export const CC_REGIONAL_NEWS: readonly (readonly [title: string, source: string, daysAgo: number, image: string])[] = [];
 
-// Products (Amazon picks + Grace's Etsy download) live in src/lib/seed-data/products.ts.
+// Products (the Amazon picks) live in src/lib/seed-data/products.ts.
 
 /** No seeded testimonials: add real, approved client quotes in Admin → Content → Testimonials. */
 export const TESTIMONIALS: readonly (readonly [quote: string, who: string, where: string, serviceSlug: string])[] = [];
@@ -140,7 +140,6 @@ export const INTEGRATIONS = [
   ["twilio", "SMS (Twilio via Call Flow Tracker)", "Booking confirmations, reminders, texts to Grace", 1],
   ["cft", "Call Flow Tracker", "Call events → leads, sign-in both ways, texts from Grace's number", 1],
   ["slack", "Slack", "New requests and calls posted to a channel", 1],
-  ["etsy", "Etsy", "Product listings", 2],
   ["amazon", "Amazon (Associates + Product Advertising API)", "Tracking id on product links, “Add to cart” buttons, live search and prices", 2],
   ["rss", "RSS", "News imports", 2],
   ["insta_newsletter", "Insta-Newsletter", "The newsletter system: audiences, newsletters and sends. Website sign-ups flow in through its API", 2],

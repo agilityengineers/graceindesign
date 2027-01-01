@@ -4,6 +4,7 @@ import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db, paths, formFields, availabilityBlocks, bookings, leads, leadActivity, users } from "@/lib/db";
 import { getSettings } from "@/lib/server/settings";
 import { PAGE_TO_PATH, PAGE_LABELS, STEPS } from "@/lib/seed-data/form";
+import { navLabels, pageSourceLabel } from "@/lib/site-labels";
 import { env } from "@/lib/env";
 import { sendEmail, sendSms } from "@/lib/server/outbox";
 import { buildIcs } from "@/lib/server/ics";
@@ -22,11 +23,11 @@ export async function getConsultSchema(sourcePage: string) {
   const [pathRows, fields, settings] = await Promise.all([
     db.select().from(paths).where(eq(paths.isActive, true)).orderBy(asc(paths.sort)),
     db.select().from(formFields).where(eq(formFields.visible, true)).orderBy(asc(formFields.sort)),
-    getSettings(["consult_form", "booking"]),
+    getSettings(["consult_form", "booking", "nav_labels"]),
   ]);
   const inferred = PAGE_TO_PATH[sourcePage] ?? pathRows.find((p) => p.pageKeys.includes(sourcePage))?.id ?? null;
   return {
-    sourcePage, sourceLabel: PAGE_LABELS[sourcePage] || "Website", inferredPath: inferred,
+    sourcePage, sourceLabel: pageSourceLabel(sourcePage, PAGE_LABELS, navLabels(settings.nav_labels)), inferredPath: inferred,
     mode: settings.consult_form.mode, allowToggle: settings.consult_form.allowVisitorToggle,
     steps: STEPS,
     paths: pathRows.map((p) => ({ id: p.id, label: p.label, short: p.short, consult: p.consultType, color: p.color })),
@@ -105,8 +106,8 @@ export async function submitConsultation(input: ConsultSubmission, meta: { ip?: 
   const name = String(a.name || "").trim(); const email = String(a.email || "").trim().toLowerCase(); const phone = String(a.phone || "").trim();
   if (!name || !email || !a.consent) return { ok: false as const, error: "Name, email and consent are required." };
   const path = input.pathId ? await db.query.paths.findFirst({ where: eq(paths.id, input.pathId) }) : null;
-  const { booking: bookingSettings } = await getSettings(["booking"]);
-  const sourceLabel = PAGE_LABELS[input.sourcePage] || "Website";
+  const { booking: bookingSettings, nav_labels } = await getSettings(["booking", "nav_labels"]);
+  const sourceLabel = pageSourceLabel(input.sourcePage, PAGE_LABELS, navLabels(nav_labels));
   const origin = input.ref ? await resolveInquirySource(input.ref) : null;
   const [lead] = await db.insert(leads).values({
     name, email, phone: phone || null, contactPref: str(a.contact_pref), contactTime: str(a.contact_time), sourcePage: input.sourcePage, sourceLabel, pathId: path?.id ?? null,

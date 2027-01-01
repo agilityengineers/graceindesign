@@ -73,7 +73,22 @@ If a sale arrives for a code no product carries (a new upsell, a product created
 | Admin | `src/app/admin/products/[id]`, `src/app/admin/orders`, `src/lib/actions/store.ts` |
 | Tables | `products` (new columns), `product_files`, `orders`, `order_items`, `product_reviews` (`drizzle/0016_store.sql`) |
 
-Products sold here are rows in the same `products` table as the Amazon and Etsy links, with `retailer = "own"`. That is why they can sit on the existing shelves and the homepage featured row with no extra wiring.
+Products sold here are rows in the same `products` table as the links to other stores, with `retailer = "own"`. That is why they can sit on the existing shelves and the homepage featured row with no extra wiring.
+
+## Links to the shop, and their wording
+
+*Shop* is always in the main menu and the footer, with or without products (the sitemap lists `/shop` only once something is for sale).
+
+| What | Edited in |
+| --- | --- |
+| Menu and footer names, including *Shop* and the video series | Content → Site settings → **Menu & footer labels** |
+| `/shop` heading, introduction, "being stocked" message, search title and description | Content → Site settings → **Shop page** |
+| A resource card's two links | Content → Pages → Healthy Home Resources → *hhr cards* → Edit: **Primary / Secondary CTA label** and **destination**, **Show secondary CTA** |
+| A button under any page's introduction | Content → Pages → the page → *page header* → Edit: **Button label**, **Button destination**, **Show button** |
+
+Settings go live when saved; page blocks are saved as a draft until **Publish**. A link with no label or no usable destination is left out rather than shown broken. A card showing two links stops being clickable as a whole, so each link does one thing.
+
+**Existing databases:** content saved before the shop existed still links to Etsy until `npm run content:shop` is run against it (add `-- --dry-run` first to preview). It moves links, sets up the two new buttons, and prints the sentences that still say "Etsy" with where to edit each. A second run changes nothing, and it never overrides buttons an admin has since edited.
 
 ## Testing
 

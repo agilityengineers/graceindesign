@@ -11,7 +11,6 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "img.magnific.com" },
       { protocol: "https", hostname: "pikaso.cdnpk.net" },
-      { protocol: "https", hostname: "**.etsystatic.com" },
       { protocol: "https", hostname: "**.cdninstagram.com" },
     ],
   },

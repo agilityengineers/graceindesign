@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import SiteNav, { type NavActive } from "./SiteNav";
 import SiteFooter from "./SiteFooter";
-import { shopIsOpen } from "@/lib/data/shop";
+import { navLabels } from "@/lib/site-labels";
 import { ConsultProvider } from "./ConsultContext";
 import { getSiteChrome } from "@/lib/data/site";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -11,7 +11,8 @@ import GoogleTags from "./GoogleTags";
 import { buildLocalBusinessJsonLd, jsonLdString, reviewUrl } from "@/lib/google";
 
 export default async function SiteFrame({ children, label, active = "none", sourceKey = "general", heroToggle, privatePage = false }: { children: ReactNode; label?: string; active?: NavActive; sourceKey?: string; heroToggle?: { kind: "page" | "service"; key: string; style: "classic" | "cinematic" }; /** Per-person pages (portal, proposal, booking, unsubscribe) and internal ones: no analytics, no business data. */ privatePage?: boolean }) {
-  const [{ settings, servicesNav }, user, shop] = await Promise.all([getSiteChrome(), getCurrentUser(), shopIsOpen()]);
+  const [{ settings, servicesNav }, user] = await Promise.all([getSiteChrome(), getCurrentUser()]);
+  const labels = navLabels(settings.nav_labels);
   const isAdmin = !!user;
   const g = settings.google;
   // Analytics: admin-entered ID first, then the older Replit Secret. Never on private pages; optionally not for the team.
@@ -25,9 +26,9 @@ export default async function SiteFrame({ children, label, active = "none", sour
   return (
     <ConsultProvider defaultSource={sourceKey}>
       <div className="site-frame">
-        <SiteNav label={label || settings.contact.utilityLabel} active={active} sourceKey={sourceKey} phone={settings.contact.phone} email={settings.contact.email} services={servicesNav} shop={shop} />
+        <SiteNav label={label || settings.contact.utilityLabel} active={active} sourceKey={sourceKey} phone={settings.contact.phone} email={settings.contact.email} services={servicesNav} labels={labels} />
         {children}
-        <SiteFooter contact={settings.contact} footer={settings.footer} social={settings.social_links} isAdmin={isAdmin} etsyUrl={env.etsyShopUrl} shop={shop} reviewUrl={g.footerReviewLink ? reviewUrl(g.placeId) : ""} />
+        <SiteFooter contact={settings.contact} footer={settings.footer} social={settings.social_links} isAdmin={isAdmin} labels={labels} reviewUrl={g.footerReviewLink ? reviewUrl(g.placeId) : ""} />
         {isAdmin && heroToggle && <AdminPreviewPill kind={heroToggle.kind} id={heroToggle.key} style={heroToggle.style} />}
         {businessJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(businessJsonLd) }} />}
         {track && <GoogleTags gaId={gaId} gtmId={g.gtmContainerId} />}

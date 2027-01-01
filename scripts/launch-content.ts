@@ -91,7 +91,7 @@ const PAGE_BLOCK_RULES: Record<string, Rules> = {
   } },
   "aip-products": { exact: {
     "Aging-in-place essentials, curated by our specialists": "Aging In Place essentials, curated by our specialists",
-    "Every product links to our Etsy shop. Admins add new listings from the dashboard — paste the Etsy link and it appears here.": "Every product links to our Etsy shop, where checkout and delivery are handled securely.",
+    "Every product links to our Etsy shop. Admins add new listings from the dashboard — paste the Etsy link and it appears here.": "Products we recommend to the families we work with, chosen by our Certified Aging-in-Place Specialists. Each one links to the store that sells it, where checkout and delivery are handled securely.",
   } },
   news: { exact: { "Synced from RSS · updated hourly": "Articles and curated reads" } },
   hhr: { exact: {
@@ -106,7 +106,7 @@ const PAGE_SEO: Record<string, { description: string; replaces?: string[]; title
   about: { description: "Meet Grace A. Williams, Registered Interior Designer, WELL AP and Certified Aging-in-Place Specialist, and the Atlanta studio she founded in 2008.", replaces: ["About Grace In Design Services."] },
   services: { description: "Residential and commercial interior design, Aging In Place home assessments, design refresh, model home design and project management in Atlanta.", replaces: ["Our services."] },
   hhr: { description: "Products, guides, videos and partners for a healthier, safer, more accessible home, from Certified Aging-in-Place Specialists." },
-  "aip-products": { description: "Aging In Place checklists, planners and home-safety essentials from the Grace In Design Etsy shop." },
+  "aip-products": { description: "Home-safety and Aging In Place products recommended by Grace In Design's Certified Aging-in-Place Specialists, with links to buy on Amazon." },
   wellness: { description: "Guides on light, air, movement and water organized by the WELL concepts Grace In Design designs around, plus a free healthy-home checklist." },
   "home-health": { description: "Short episodes on the small changes that make a home safer and calmer, one room or habit at a time." },
   news: { description: "Articles and curated reads from Grace In Design on healthy, accessible, well-designed homes and workplaces." },
@@ -235,7 +235,7 @@ async function main() {
   if (fakeProducts.length) await write(`products: delete ${fakeProducts.length} invented listing(s): ${fakeProducts.map((p) => p.title).join(" | ")}`, () => db.delete(S.products).where(inArray(S.products.id, fakeProducts.map((p) => p.id))));
   const realSeed = await db.select().from(S.products).where(eq(S.products.title, REAL_PRODUCT_SEED_TITLE));
   for (const p of realSeed) {
-    await write(`products.${p.id}: hide "${p.title}" until the Etsy price/listing is confirmed in the admin (price $24.00 → unset, invented review count cleared)`, () =>
+    await write(`products.${p.id}: hide "${p.title}" until it is set up again as a product sold here (price $24.00 → unset, invented review count cleared)`, () =>
       db.update(S.products).set({ title: "GID Home Readiness Assessment — Aging In Place Checklist (PDF)", price: p.price === "$24.00" ? "$—" : p.price, reviews: "(0)", tag: p.tag === "Bestseller" ? null : p.tag, isActive: false, updatedAt: new Date() }).where(eq(S.products.id, p.id)));
   }
 

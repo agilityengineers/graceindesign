@@ -31,7 +31,7 @@ const CORE = ["home", "about", "services", "hhr", "caribbean", "news", "contact"
 const PAGE_HREF: Record<string, string> = { home: "/", about: "/about", services: "/services", hhr: "/healthy-home-resources", caribbean: "/caribbean-connection", news: "/news", contact: "/contact", "aip-products": "/healthy-home-resources/aip-products", "aip-partners": "/healthy-home-resources/aip-partners", wellness: "/healthy-home-resources/wellness", "home-health": "/healthy-home-resources/home-health-series", privacy: "/privacy", terms: "/terms", accessibility: "/accessibility" };
 /**
  * Fields a block saved before they existed still gets in the editor, so admins can see and use them:
- * the WELL concepts (and the checklist's PDF and items) on `wellness_groups`, a category filter on post rows, a card limit on the guide carousel.
+ * the second link on resource cards, the button on a page header, the WELL concepts (and the checklist's PDF and items) on `wellness_groups`, a category filter on post rows, a card limit on the guide carousel.
  */
 function withEditableDefaults(type: string, c: Record<string, unknown>): Record<string, unknown> {
   if (type === "wellness_groups") { const s = wellnessGroupsStarter(); return { groups: Array.isArray(c.groups) ? c.groups : DEFAULT_WELL_GROUPS, ...c, leadMagnet: { ...s.leadMagnet, ...((c.leadMagnet as object) || {}) } }; }
@@ -40,7 +40,15 @@ function withEditableDefaults(type: string, c: Record<string, unknown>): Record<
   // Home Health Series: the starter episodes become editable (title, poster, video…) the first time the block is opened.
   if (type === "featured_episode") return { ...c, episode: { ...defaultFeaturedEpisode(), ...((c.episode as object) || {}) } };
   if (type === "episode_carousel") return { ...c, episodes: Array.isArray(c.episodes) ? (c.episodes as object[]).map((e) => ({ ...BLANK_EPISODE, ...e })) : defaultEpisodes() };
+  // Resource cards: each card's optional second link. Page header: its optional button. Both stay off until switched on.
+  if (type === "hhr_cards") return { ...c, cards: (Array.isArray(c.cards) ? (c.cards as object[]) : []).map(cardFields) };
+  if (type === "page_header") { const { buttonLabel = "", buttonHref = "", showButton = false, ...rest } = c; return { ...rest, buttonLabel, buttonHref, showButton }; }
   return c;
+}
+/** A resource card's fields in reading order: text, first link, second link, then the photo and anything else. */
+function cardFields(card: object) {
+  const { kicker = "", title = "", body = "", cta = "", href = "", secondaryCta = "", secondaryHref = "", showSecondary = false, ...rest } = card as Record<string, unknown>;
+  return { kicker, title, body, cta, href, secondaryCta, secondaryHref, showSecondary, ...rest };
 }
 const preview = (c: Record<string, unknown>) => { for (const k of ["title", "lead", "kicker", "eyebrow", "heading", "body"]) { const v = c[k]; if (typeof v === "string" && v) return v.replace(/<[^>]+>/g, "").slice(0, 90); } const first = Object.values(c).find((v) => typeof v === "string" && v); return typeof first === "string" ? first.slice(0, 90) : ""; };
 

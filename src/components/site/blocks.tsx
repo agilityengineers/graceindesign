@@ -1,10 +1,12 @@
+import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import CineHero, { type Scene } from "./CineHero";
 import { HomeClassicHero } from "./ClassicHero";
 import Carousel from "./Carousel";
 import Reveal from "./Reveal";
 import { ConsultButton } from "./ConsultContext";
-import { resolveCtaHref } from "@/lib/cta-href";
+import { resolveCtaHref, headerButton, secondaryLink, ctaText, resolveLinkHref, type CtaTarget } from "@/lib/cta-href";
+import { navLabels } from "@/lib/site-labels";
 import { ResourcePanelProvider, ResourceCardLink, type PanelGroup } from "./ResourcePanel";
 import { ArrowRight, ArrowUpRight, Heart, Rss, Play, Globe, Check } from "@/components/ui/Icons";
 import { getProducts, getPublishedPosts, getFounder, getServiceList, getCaribbeanData, getAipPartners } from "@/lib/data/site";
@@ -14,7 +16,6 @@ import { videoAnchor, videoCta } from "@/lib/product-inquiry";
 import { InquiryCta, VideoCtaButton } from "./ProductInquiryCta";
 import { wellGroupsOf, isDownload, type WellGroup } from "@/lib/wellness";
 import { fmtDate, slugify } from "@/lib/utils";
-import { env } from "@/lib/env";
 import { retailerLabel, asinFromUrl, amazonCartUrl, withAssociateTag } from "@/lib/retailers";
 import { onShelf } from "@/lib/shelves";
 import { getAmazonShop, type AmazonShop } from "@/lib/server/amazon";
@@ -37,6 +38,12 @@ function panelGroupsOf(groups: WellGroup[], map: MediaMap): PanelGroup[] {
 /** How many cards a `guide_carousel` block shows (`limit`, default 6). */
 const carouselLimit = (v: unknown) => (Number(v) > 0 ? Number(v) : 6);
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+/** A call to action that goes where the editor pointed it: a site page, another website, or the consultation form. */
+function CtaLink({ target: t, sourceKey, className, style, children }: { target: CtaTarget; sourceKey: string; className: string; style?: CSSProperties; children: ReactNode }) {
+  if (t.kind === "external") return <a href={t.href} className={className} style={style} {...(t.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{children}</a>;
+  if (t.kind === "internal") return <Link href={t.href} className={className} style={style}>{children}</Link>;
+  return <ConsultButton sourceKey={sourceKey} className={className} style={style}>{children}</ConsultButton>;
+}
 import CaribbeanForms, { NewsletterForm, SuggestResourceForm, LeadMagnetForm } from "./CaribbeanForms";
 import EventsSection from "./EventsSection";
 import dynamic from "next/dynamic";
@@ -150,14 +157,9 @@ async function BlockView({ block: b, ctx, panelGroups }: { block: Block; ctx: Bl
       <section className="mx-gx panel" style={{ marginBottom: 104, padding: "72px 80px", borderRadius: 24, background: "#e6f3fc", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 48, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 640 }}><h2 className="h2" style={{ fontSize: 44 }}>{c.title}</h2><p style={{ fontSize: 16, lineHeight: 1.7, color: "#4b5569" }}>{c.body}</p></div>
         {(() => {
-          // Honour the editor's CTA HREF: external links (e.g. an Etsy listing) and site pages
+          // Honour the editor's CTA HREF: external links (e.g. a partner's website) and site pages
           // navigate; empty or /contact… keeps opening the consultation form as before.
-          const t = resolveCtaHref(c.ctaHref);
-          const label = <>{c.cta} <ArrowRight size={18} color="#fff" width={2} /></>;
-          const cls = "btn btn-navy btn-lg", st = { fontWeight: 700 };
-          if (t.kind === "external") return <a href={t.href} className={cls} style={st} {...(t.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{label}</a>;
-          if (t.kind === "internal") return <Link href={t.href} className={cls} style={st}>{label}</Link>;
-          return <ConsultButton sourceKey={ctx.sourceKey} className={cls} style={st}>{label}</ConsultButton>;
+          return <CtaLink target={resolveCtaHref(c.ctaHref)} sourceKey={ctx.sourceKey} className="btn btn-navy btn-lg" style={{ fontWeight: 700 }}>{c.cta} <ArrowRight size={18} color="#fff" width={2} /></CtaLink>;
         })()}
       </section>);
     case "about_hero": return (
@@ -210,30 +212,44 @@ async function BlockView({ block: b, ctx, panelGroups }: { block: Block; ctx: Bl
             </div>
           </article>))}
       </section>); }
+    // One link: the whole card is the link. A second link (`showSecondary`, edited per card) turns the card into a plain box with two
+    // separate links. The three parts of every card share the row's tracks (.res-card), so the first links line up across a row.
     case "hhr_cards": return (
       <section className="gx g4" style={{ paddingTop: 104, paddingBottom: 104, gap: 24 }}>
-        {(c.cards as any[]).map((card) => (
-          <Link key={card.title} href={card.href} className="reveal card-hover" style={{ display: "flex", flexDirection: "column", border: "1px solid #e9ecf1", borderRadius: 18, overflow: "hidden", color: "#1a2238" }}>
+        {(c.cards as any[]).map((card, i) => {
+          const second = secondaryLink(card); const first = `${ctaText(card.cta)} →`;
+          const top = (<>
             <div style={{ position: "relative", height: 220 }}><img src={card.img} alt={card.imgAlt || card.title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" /></div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 28 }}><span className="eyebrow eyebrow-sm">{card.kicker}</span><h2 className="h3">{card.title}</h2><p style={{ fontSize: 14.5, lineHeight: 1.65, color: "#6b7486" }}>{card.body}</p><span style={{ fontSize: 13, fontWeight: 600, marginTop: 6 }}>{card.cta} →</span></div>
-          </Link>))}
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "28px 28px 0" }}><span className="eyebrow eyebrow-sm">{card.kicker}</span><h2 className="h3">{card.title}</h2><p style={{ fontSize: 14.5, lineHeight: 1.65, color: "#6b7486" }}>{card.body}</p></div>
+          </>);
+          if (!second) return <Link key={`${card.title}-${i}`} href={card.href || ""} className="reveal card-hover res-card">{top}<div className="res-card-links"><span>{first}</span></div></Link>;
+          const target = resolveLinkHref(card.href);
+          return (
+            <div key={`${card.title}-${i}`} className="reveal res-card">{top}
+              <div className="res-card-links">
+                {target && ctaText(card.cta) && <CtaLink target={target} sourceKey={ctx.sourceKey} className="res-card-link">{first}</CtaLink>}
+                <CtaLink target={second.target} sourceKey={ctx.sourceKey} className="res-card-link">{second.label} →</CtaLink>
+              </div>
+            </div>);
+        })}
       </section>);
     case "assessment_cta": return (
       <section className="reveal mx-gx panel" style={{ marginBottom: 104, padding: "64px 80px", borderRadius: 24, background: "#1a2238", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 48, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 640 }}><h2 className="h2" style={{ fontSize: 40, color: "#fff" }}>{c.title}</h2><p style={{ fontSize: 15, lineHeight: 1.7, color: "#c6cbd6" }}>{c.body}</p></div>
         <ConsultButton sourceKey="aging-in-place" className="btn btn-sky btn-md" style={{ boxShadow: "none" }}>{c.cta}</ConsultButton>
       </section>);
-    case "page_header": { const nProducts = c.badgeCount === "products" || c.badge === "Sold on Etsy" ? (await getProducts()).filter((p) => onShelf(p.shelves, "aip")).length : 0; return ( // the badge counts the AIP Products shelf (the page this header sits on)
+    case "page_header": { const button = headerButton(c); const nProducts = c.badgeCount === "products" ? (await getProducts()).filter((p) => onShelf(p.shelves, "aip")).length : 0; return ( // the badge counts the AIP Products shelf (the page this header sits on)
       <section className="gx" style={{ padding: c.compact ? "88px var(--gutter) 64px" : "88px var(--gutter) 56px", background: "#f7f8fa", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 40, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 860 }}>
           {c.crumb ? <Link href={c.crumbHref || "#"} className="eyebrow">{c.crumb}</Link> : <span className="eyebrow">{c.eyebrow}</span>}
           <h1 className="h1" style={{ fontSize: 60 }}>{c.title}</h1>
           {c.body && <p style={{ maxWidth: 620, fontSize: 16, lineHeight: 1.7, color: "#4b5569" }}>{c.body}</p>}
+          {button && <CtaLink target={button.target} sourceKey={ctx.sourceKey} className="btn btn-navy btn-wrap" style={{ alignSelf: "flex-start", marginTop: 8 }}>{button.label} <ArrowRight /></CtaLink>}
         </div>
         {c.badge && <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 18px", borderRadius: 12, background: "#fff", border: "1px solid #e9ecf1", fontSize: 13, color: "#6b7486", whiteSpace: "nowrap" }} className="badge-box">{c.badgeRss ? <Rss /> : <span style={{ width: 8, height: 8, borderRadius: "50%", background: c.badgeDot || "#6cb6e6" }} />}{c.badge}{nProducts > 0 && <> · <strong style={{ color: "#1a2238" }}>{nProducts} {nProducts === 1 ? "listing" : "listings"}</strong></>}</div>}
       </section>); }
     case "product_carousel": { const shop = await getAmazonShop(); const all = shelfOnly(await getProducts(), c.shelf); if (all.length === 0) return null; return <Carousel eyebrow={c.eyebrow} title={c.title} cardWidth={306} count={all.length}>{all.map((p) => <ProductCard key={p.id} p={{ ...p, ...shopFields(p, shop) }} compact />)}</Carousel>; }
-    case "product_grid": { const shop = await getAmazonShop(); const all = shelfOnly(await getProducts(), c.shelf); const ProductGrid = (await import("./ProductGrid")).default; return <ProductGrid title={c.title} categories={c.categories} disclosure={c.disclosure} shop={shop} products={all.map((p) => { const f = shopFields(p, shop); return { id: p.id, title: p.title, description: p.description || "", category: p.category, price: p.price, reviews: p.reviews, synced: !!p.lastSyncedAt, type: p.type, tag: p.tag || "", img: p.imageUrl || "", url: f.url, asin: f.asin, cartUrl: f.cartUrl, retailer: p.retailer, retailerLabel: retailerLabel(p.retailer) }; })} shopUrl={env.etsyShopUrl} />; }
+    case "product_grid": { const shop = await getAmazonShop(); const all = shelfOnly(await getProducts(), c.shelf); const ProductGrid = (await import("./ProductGrid")).default; return <ProductGrid title={c.title} categories={c.categories} disclosure={c.disclosure} shop={shop} products={all.map((p) => { const f = shopFields(p, shop); return { id: p.id, title: p.title, description: p.description || "", category: p.category, price: p.price, reviews: p.reviews, synced: !!p.lastSyncedAt, type: p.type, tag: p.tag || "", img: p.imageUrl || "", url: f.url, asin: f.asin, cartUrl: f.cartUrl, retailer: p.retailer, retailerLabel: retailerLabel(p.retailer) }; })} />; }
     // Cards come from this page's WELL concepts block (see RenderBlocks); `limit` caps how many (default 6). Each card opens the resource panel.
     case "guide_carousel": { const items = panelGroups.flatMap((g) => g.resources).slice(0, carouselLimit(c.limit)); if (items.length === 0) return null; return (
       <Carousel eyebrow={c.eyebrow} title={c.title} cardWidth={416} count={items.length}>{items.map((r) => (
@@ -293,7 +309,7 @@ async function BlockView({ block: b, ctx, panelGroups }: { block: Block; ctx: Bl
     case "news_grid": { const cats = strList(c.categories).length ? strList(c.categories) : ctx.category ? [ctx.category] : []; const all = await getPublishedPosts("news", (c.count || 6) + 1, cats); const [feat, ...rest] = all; const filter = ctx.category && !strList(c.categories).length ? <div className="gx" style={{ paddingTop: 40, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", fontSize: 14, color: "#4b5569" }}><span>Showing <strong style={{ color: "#1a2238" }}>{ctx.category}</strong> articles</span><Link href="/news" style={{ fontWeight: 600, borderBottom: "1.5px solid #1a2238", paddingBottom: 2, color: "#1a2238" }}>All articles</Link><a href={`/news/rss.xml?category=${encodeURIComponent(ctx.category)}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#6b7486" }}><Rss /> RSS feed</a></div> : null; if (all.length === 0) return (<>{filter}
       <section className="gx" style={{ paddingTop: 72, paddingBottom: 104, display: "flex", flexDirection: "column", gap: 18, maxWidth: 720 }}>
         <h2 className="h2" style={{ fontSize: 36 }}>New articles are on the way.</h2>
-        <p style={{ fontSize: 16, lineHeight: 1.7, color: "#4b5569" }}>We're preparing our first pieces on healthy, accessible homes. In the meantime, explore our guides and the Home Health Series.</p>
+        <p style={{ fontSize: 16, lineHeight: 1.7, color: "#4b5569" }}>We're preparing our first pieces on healthy, accessible homes. In the meantime, explore our guides and the {navLabels(await getSetting("nav_labels")).homeHealth}.</p>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}><Link href="/healthy-home-resources" className="btn btn-navy">Healthy Home Resources</Link><Link href="/caribbean-connection#blog" className="btn btn-ghost">Caribbean Connection</Link></div>
       </section></>); return (<>{filter}
       <section className="gx" style={{ paddingTop: 72, paddingBottom: 104, display: "flex", flexDirection: "column", gap: 56 }}>

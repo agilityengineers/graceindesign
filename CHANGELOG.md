@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Etsy retired: every shop link goes to our own shop
+- **Nothing on the site links to Etsy.** The footer, the empty-product message and the content links now go to `/shop`. *Shop* is its own item in the main menu, the phone menu and the footer, shown whether or not there are products yet.
+- **Resource cards can carry two links.** Every card on Healthy Home Resources has an optional second link (label, destination, on/off). With it showing, the card is no longer one big link, so each link works on its own; first links stay lined up across the row. Cards without one behave as before.
+- **Any page header can carry a button** under its introduction (label, destination, on/off; off by default). The video series page uses it for "SHOP THE HEALTHY HOME SERIES".
+- **Menu and footer names, and the Shop page's wording, are now edited in the admin** (Content → Site settings). Renaming the video series there also updates the empty News message, related links and the source shown on new leads.
+- **Etsy is gone from the admin** (store choice, example link, shop link, integration row). Old Etsy listings are kept as "Etsy (retired)" and never shown to visitors. `ETSY_SHOP_URL` and `ETSY_API_KEY` are no longer read.
+- **The scheduled job `etsy` is now `listings`** (it also refreshes Amazon prices and photos). The old name still works, so existing schedules need no change.
+- **The menu fits small laptops.** It already ran off the right edge at 1025px; spacing now tightens below 1420px and the menu button takes over below 1280px.
+- **Live sites:** run `npm run content:shop -- --dry-run`, then without `--dry-run`. It changes links only and lists the wording that still mentions Etsy. No migration.
+- `npm run test:shop-links` and `npm run test:shop-links-admin`.
+
 ## Unreleased — Lighter images, ready for Cloudflare
 - **Brand photos went from about 40 MB to under 3 MB.** Six PNG photos in `public/assets` are now JPEGs and three oversized JPEGs were resized to 2048px. Old `.png` addresses redirect (`src/lib/redirects.json`), so links saved in the database keep working. Originals stay in `design/assets`. Browsers now keep `/assets` files for a week instead of re-checking them on every page.
 - **Files on Cloudflare R2 carry a one-year cache note**, matching what the site sends today. The first copy stored them as "no-cache" (Node adds that to any `cache: "no-store"` request), which would have made browsers re-check every image on every visit. Run `npm run media:to-r2` once more after pulling this: it corrects the files in place without uploading them again.

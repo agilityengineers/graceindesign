@@ -1,6 +1,7 @@
 import { db, siteSettings } from "@/lib/db";
 import { eq } from "drizzle-orm";
 import { GOOGLE_DEFAULTS, type GoogleSettings } from "@/lib/google";
+import { NAV_LABEL_DEFAULTS, SHOP_PAGE_DEFAULTS } from "@/lib/site-labels";
 import { PRODUCT_INQUIRY_DEFAULTS, type ProductInquirySettings } from "@/lib/product-inquiry";
 
 export type ContactSettings = { phone: string; email: string; hours: string; address: string; addressLine2: string; utilityLabel: string; consultationsNote: string };
@@ -79,6 +80,9 @@ export const SETTINGS_DEFAULTS = {
   seo: { siteName: "Grace In Design", defaultDescription: "Interior design, Aging In Place and project management in Atlanta." },
   hero_defaults: { slideSeconds: 5 },
   amazon: { associateTag: "", cartButtons: true } as AmazonSettings,
+  /** Menu and footer wording, and the Shop page's own text (Site settings). Read through navLabels()/shopPageText() so a blank falls back. */
+  nav_labels: NAV_LABEL_DEFAULTS,
+  shop_page: SHOP_PAGE_DEFAULTS,
   /** Google Analytics, Tag Manager, Search Console and Business Profile (Site settings → Google & SEO). */
   google: GOOGLE_DEFAULTS as GoogleSettings,
   /** Product & Design inquiries: CTA wording, the master form's categories and who hears about a new inquiry (Form builder → Product & Design form). */

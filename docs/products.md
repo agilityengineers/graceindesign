@@ -1,6 +1,6 @@
 # Products (AIP Products page)
 
-`/healthy-home-resources/aip-products` lists products Grace recommends. Each card links to the store that sells it (Amazon for the curated home-safety picks, Etsy for her own downloads); checkout never happens on the site. Think of the page as a curated shelf in a showroom: the site shows the pick, the store rings it up.
+`/healthy-home-resources/aip-products` lists products Grace recommends. Each card links to the store that sells it (Amazon for the curated home-safety picks, other stores where needed). Grace's own downloads are sold on the site at `/shop` (`docs/store.md`) and can sit on the same shelves; checkout for everything else happens on the store's site. Think of the page as a curated shelf in a showroom: the site shows the pick, the store rings it up.
 
 ## Where the content lives
 
@@ -32,7 +32,7 @@ Shelves are declared in `src/lib/shelves.ts`; adding another (say, a Caribbean p
 
 ## Adding and editing a product
 
-**Add a product** takes the product link, the **Store** (detected from the link unless you pick Amazon, Etsy or Other store yourself), a category, the **Shows on** boxes and an optional photo. "Fetch & add" reads the title, photo, price, rating and description from the store, then opens the card for checking. Every card is a labeled form: title, store, link, category, tag (the small badge on the photo), price, rating, reviews, the line beside the price, the description shown on the card, the photo and the Shows on boxes, with **Save** at the end. Under each card: view on the store, refresh from the store, hide/show, remove.
+**Add a product** takes the product link, the **Store** (detected from the link unless you pick Amazon or Other store yourself), a category, the **Shows on** boxes and an optional photo. "Fetch & add" reads the title, photo, price, rating and description from the store, then opens the card for checking. Every card is a labeled form: title, store, link, category, tag (the small badge on the photo), price, rating, reviews, the line beside the price, the description shown on the card, the photo and the Shows on boxes, with **Save** at the end. Under each card: view on the store, refresh from the store, hide/show, remove.
 
 **Photos.** The store's photo is read automatically when a product is added, when its link is changed, when you press "Refresh from …" and by the scheduled refresh: through the Product Advertising API for Amazon when the keys are set, otherwise from the public listing page, and for Amazon items whose page declined the request, from Amazon's image-by-ASIN endpoint (adopted only when it answers with a real image). To use a different photo, **Upload from computer** or **Choose from library** on the card (or attach one when adding); a photo chosen that way is never replaced by a refresh. A card with no photo says so under the form.
 
@@ -72,7 +72,7 @@ Amazon has no embeddable cart, but it has the next best thing: an Associates **A
 | "Add to Amazon cart" button per product | the tracking id + an ASIN in the product link (`…/dp/B0…`) + the "cart buttons" switch | product cards on every page |
 | "Add all to your Amazon cart" (one click, several items) | same, two or more Amazon items in the block | AIP Products grid header and product shelves |
 | Search Amazon from the admin, add items with live title, photo, price, rating | `AMAZON_PAAPI_ACCESS_KEY` + `AMAZON_PAAPI_SECRET_KEY` (Product Advertising API 5) | Admin → Products → Search Amazon |
-| Prices and ratings refreshed through the API (batches of ten) | same keys | scheduled `etsy` job, "Refresh" buttons |
+| Prices and ratings refreshed through the API (batches of ten) | same keys | scheduled `listings` job, "Refresh" buttons |
 
 The Product Advertising API needs an Associates account that qualifies for it (Amazon grants access after the account has referred qualifying sales; see Associates Central → Tools → Product Advertising API). Without the keys everything else still works: links carry the tag, cart buttons appear, and listing details are read from the public product page.
 
@@ -82,7 +82,8 @@ The Product Advertising API needs an Associates account that qualifies for it (A
 
 ## Notes
 
+- **Old Etsy listings are kept, never shown.** Grace's digital products moved from Etsy to the site's own shop. Listings saved earlier stay in Admin → Products as "Etsy (retired)" until their replacements exist: the site leaves them out everywhere, they can't be shown or refreshed, and an Etsy link can't be added. To sell one here, use **Sell a product here**, then remove the old listing when you no longer need it.
 - **Amazon and automated requests.** Amazon's product pages answer bots inconsistently (a bot-check page or HTTP 503). "Refresh from Amazon" and the scheduled job try again later; every field on the card is editable in the meantime.
-- **What the scheduled refresh touches.** The `etsy` cron job (part of `all`, every 15 minutes) refreshes prices, ratings and photos that were not uploaded here, for every store. Titles and descriptions are never overwritten automatically; the per-listing "Refresh" button is the explicit way to re-read them.
+- **What the scheduled refresh touches.** The `listings` cron job (called `etsy` until January 2027; the old name still works; part of `all`, every 15 minutes) refreshes prices, ratings and photos that were not uploaded here, for every store. Titles and descriptions are never overwritten automatically; the per-listing "Refresh" button is the explicit way to re-read them.
 - **Affiliate links.** If the Amazon links carry an Associates tag, put the required disclosure in the `disclosure` field of the page's product grid block (Content → Pages → AIP Products); it prints in small type under the grid. Amazon links already carry `rel="sponsored"`.
 - **Photos.** Amazon's CDN URLs work as-is; `--images` or an upload on the card stores a copy in the media library so the site does not depend on them. The image-by-ASIN fallback (`amazonImageByAsin` in `src/lib/server/listings.ts`) is an unofficial Amazon endpoint: if Amazon retires it the fallback simply finds nothing, and the Product Advertising API remains the reliable source.

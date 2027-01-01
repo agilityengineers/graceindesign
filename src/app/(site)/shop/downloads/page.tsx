@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Get your downloads again", robots: {
 /** For a buyer who has lost the order email: type the address, get every download link sent to it again. */
 export default function DownloadsLookup() {
   return (
-    <SiteFrame label="Shop" active="none">
+    <SiteFrame label="Shop" active="shop">
       <section className="gx" style={{ paddingTop: 72, paddingBottom: 104, maxWidth: 720, display: "flex", flexDirection: "column", gap: 22 }}>
         <span className="eyebrow">Shop</span>
         <h1 className="h2">Get your downloads again</h1>

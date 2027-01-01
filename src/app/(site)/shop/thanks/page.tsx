@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Thank you", robots: { index: false, 
 /** Where ThriveCart sends a buyer after paying (the product's "success URL"). The files themselves arrive by email, from the sale notification. */
 export default function Thanks() {
   return (
-    <SiteFrame label="Shop" active="none">
+    <SiteFrame label="Shop" active="shop">
       <section className="gx" style={{ paddingTop: 88, paddingBottom: 120, maxWidth: 720, display: "flex", flexDirection: "column", gap: 22 }}>
         <span className="eyebrow">Order complete</span>
         <h1 className="h2">Thank you. Your files are on their way.</h1>

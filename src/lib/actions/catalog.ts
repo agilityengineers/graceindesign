@@ -1,5 +1,5 @@
 "use server";
-/** Products (Amazon, Etsy, other stores), RSS feeds and Caribbean Connection moderation. */
+/** Products (Amazon and other stores), RSS feeds and Caribbean Connection moderation. */
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, products, rssSources, posts, ccResources, ccEvents, ccCountries, ccSubscribers, outbox } from "@/lib/db";
@@ -7,7 +7,7 @@ import { requireArea } from "@/lib/auth/session";
 import { audit } from "@/lib/server/audit";
 import { adminAction, backTo } from "./_util";
 import { str, strOrNull, parseNum, bool } from "@/lib/utils";
-import { fetchListing, syncProducts, refreshedFields, retailerFor, retailerLabel, isListingUrl, asRetailer, isRetailer, isOwnImage, defaultType, asinFromUrl } from "@/lib/server/listings";
+import { fetchListing, syncProducts, refreshedFields, retailerFor, retailerLabel, isListingUrl, isRetiredListing, RETIRED_LISTING_MESSAGE, asRetailer, isRetailer, isOwnImage, defaultType, asinFromUrl } from "@/lib/server/listings";
 import { getAmazonItems } from "@/lib/server/amazon";
 import { SHELVES, SHELF_KEYS, isShelfKey, parseShelves, toggleShelf } from "@/lib/shelves";
 import { syncRssSource, syncAllRss } from "@/lib/server/rss";
@@ -19,7 +19,7 @@ import { env } from "@/lib/env";
 import { ensureEventSlug, regionFields } from "@/lib/server/events";
 import { eventPath } from "@/lib/events";
 
-// --- Products (links to Amazon, Etsy or any other store) ------------------------
+// --- Products (links to Amazon or any other store) ------------------------
 const PREVAL = Array.from(new Set(["/admin/products", "/", "/healthy-home-resources/aip-products", "/healthy-home-resources", ...SHELF_KEYS.map((k) => SHELVES[k].href)]));
 /** Where a listing shows, from the "Shows on" checkboxes: the named shelves plus the homepage featured row. */
 const placements = (formData: FormData) => ({ shelves: parseShelves(formData.getAll("shelves")), featured: bool(formData.get("featured")) });
@@ -30,7 +30,8 @@ async function uploadedPhoto(formData: FormData, userId: number) {
 }
 export async function addProduct(formData: FormData) {
   await adminAction("products", "product", "create", async (user) => {
-    const url = str(formData.get("url")); if (!isListingUrl(url)) throw new Error("Paste the full product link (an Amazon or Etsy listing URL)");
+    const url = str(formData.get("url")); if (!isListingUrl(url)) throw new Error("Paste the full product link, e.g. an Amazon product page");
+    if (retailerFor(url) === "etsy") throw new Error(RETIRED_LISTING_MESSAGE);
     if (await db.query.products.findFirst({ where: eq(products.url, url) })) throw new Error("That listing is already in the catalog");
     const picked = str(formData.get("retailer")); const retailer = isRetailer(picked) ? picked : retailerFor(url); // "Store" on the form, else read from the link
     const d = await fetchListing(url); // title, photo, price, rating from the store (the Amazon API when configured, else the public page)
@@ -61,6 +62,8 @@ export async function productAction(formData: FormData) {
     if (op === "delete") await db.delete(products).where(eq(products.id, id));
     else if (op === "feature") await db.update(products).set({ featured: !p.featured, updatedAt: new Date() }).where(eq(products.id, id));
     else if (op === "shelf") { if (!isShelfKey(shelfKey)) throw new Error("Unknown shelf"); await db.update(products).set({ shelves: toggleShelf(p.shelves, shelfKey, shelfOn), updatedAt: new Date() }).where(eq(products.id, id)); }
+    else if (op === "active" && !p.isActive && isRetiredListing(p)) throw new Error(RETIRED_LISTING_MESSAGE);
+    else if (op === "refresh" && isRetiredListing(p)) throw new Error(RETIRED_LISTING_MESSAGE);
     else if (op === "active") await db.update(products).set({ isActive: !p.isActive, updatedAt: new Date() }).where(eq(products.id, id));
     else if (op === "refresh") { const d = await fetchListing(p.url); if (!d) throw new Error(`${retailerLabel(p.retailer)} didn't return listing details — try again later, or fill the card in by hand`); await db.update(products).set({ ...refreshedFields(p, d), updatedAt: new Date() }).where(eq(products.id, id)); }
     else if (op === "update") {
@@ -68,6 +71,7 @@ export async function productAction(formData: FormData) {
       // and never over a photo uploaded or picked here.
       let imageUrl = (await uploadedPhoto(formData, user.id)) ?? strOrNull(formData.get("imageUrl")) ?? p.imageUrl;
       const url = str(formData.get("url")); const nextUrl = url && isListingUrl(url) ? url : p.url; const linkChanged = nextUrl !== p.url;
+      if (linkChanged && retailerFor(nextUrl) === "etsy") throw new Error(RETIRED_LISTING_MESSAGE);
       const picked = str(formData.get("retailer")); const retailer = linkChanged ? retailerFor(nextUrl) : isRetailer(picked) ? picked : asRetailer(p.retailer);
       const d = linkChanged ? await fetchListing(nextUrl) : null; // a new link brings its own photo, price and rating; the title and description stay as typed
       if (d?.image && !isOwnImage(imageUrl)) imageUrl = d.image;

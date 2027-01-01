@@ -5,6 +5,8 @@ import { requireOwner } from "@/lib/auth/session";
 import { adminAction } from "./_util";
 import { str, strOrNull, parseNum, bool, tryJson } from "@/lib/utils";
 import { getSetting, setSetting, type SocialLink } from "@/lib/server/settings";
+import { NAV_LABEL_DEFAULTS, SHOP_PAGE_DEFAULTS, cleanText, labelMax, type NavLabelKey } from "@/lib/site-labels";
+import { SHOP_PATH } from "@/lib/store";
 import { issueMagicLink } from "@/lib/auth/magic-link";
 import { env } from "@/lib/env";
 import { slackConfigured } from "@/lib/server/slack";
@@ -22,6 +24,20 @@ export async function saveAmazonSettings(formData: FormData) {
     await setSetting("amazon", { ...a, associateTag: str(formData.get("associateTag")).replace(/\s+/g, ""), cartButtons: bool(formData.get("cartButtons")) });
     return "amazon";
   }, { back: BACK, ok: "Amazon shop settings saved", entityId: (k) => k, revalidate: [...REVAL, "/healthy-home-resources/aip-products", "/healthy-home-resources"] });
+}
+/** Menu & footer labels card. */
+export async function saveNavLabels(formData: FormData) {
+  await adminAction("pages", "setting", "update", async () => {
+    await setSetting("nav_labels", cleanText(NAV_LABEL_DEFAULTS, (k) => str(formData.get(k)), (k) => labelMax(k as NavLabelKey)));
+    return "nav_labels";
+  }, { back: BACK, ok: "Menu & footer labels saved", entityId: (k) => k, revalidate: REVAL });
+}
+/** Shop page card: the wording around the products on /shop. */
+export async function saveShopPage(formData: FormData) {
+  await adminAction("pages", "setting", "update", async () => {
+    await setSetting("shop_page", cleanText(SHOP_PAGE_DEFAULTS, (k) => str(formData.get(k)), () => 500));
+    return "shop_page";
+  }, { back: BACK, ok: "Shop page saved", entityId: (k) => k, revalidate: [...REVAL, SHOP_PATH] });
 }
 /** Google & SEO card: Analytics, Tag Manager, Search Console and Business Profile. Every pasted value is checked before it is saved. */
 export async function saveGoogleSettings(formData: FormData) {
@@ -132,7 +148,7 @@ async function liveStatus(key: string): Promise<string> {
     case "twilio": return cftSmsConfigured() || (env.twilio.sid && env.twilio.token && env.twilio.from) ? "connected" : "not_connected";
     case "cft": return env.cft.webhookSecret || env.cft.ssoSecret || env.cft.masterSecret ? "connected" : "not_connected";
     case "slack": return slackConfigured() ? "connected" : "not_connected";
-    case "etsy": case "rss": return "connected";
+    case "rss": return "connected";
     case "amazon": return (await getSetting("amazon")).associateTag || env.amazon.partnerTag || (env.amazon.accessKey && env.amazon.secretKey) ? "connected" : "not_connected";
     case "magnific": return env.magnificApiKey ? "connected" : "not_connected";
     case "meta": return env.social.meta.id && env.social.meta.secret ? "connected" : "not_connected";

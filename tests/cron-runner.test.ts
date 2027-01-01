@@ -18,7 +18,10 @@ test("the scheduled-job runner loads outside Next.js", async () => {
     assert.fail(`npm run cron would crash: ${err.message.split("\n")[0]}${chain ? `\n  imported by:\n    ${chain}\n  Move what the runner needs into a module without "server-only" (see src/lib/service-href.ts).` : ""}`);
   }
   assert.equal(typeof mod.runJob, "function");
-  for (const job of ["reminders", "outbox", "drips", "webhooks", "store", "all"] as const) assert.ok((mod.JOBS as readonly string[]).includes(job), `job "${job}" is registered`);
+  for (const job of ["reminders", "outbox", "drips", "webhooks", "listings", "store", "all"] as const) assert.ok((mod.JOBS as readonly string[]).includes(job), `job "${job}" is registered`);
+  // The job that refreshes Amazon prices and photos was called "etsy": a schedule still using that name must keep working.
+  assert.equal(mod.jobNamed("etsy"), "listings"); assert.equal(mod.jobNamed("listings"), "listings");
+  for (const bad of ["nope", "", "constructor"]) assert.equal(mod.jobNamed(bad), null);
 });
 
 test("the service address helper the runner depends on is unchanged", async () => {
