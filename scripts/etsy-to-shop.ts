@@ -8,8 +8,9 @@
  * What it changes (published content and unpublished drafts alike):
  *   - Healthy Home Resources, the Healthy Home Series card: "Shop the collection" → /shop, plus "Watch the video series" → the video page
  *   - the video page's header: a "SHOP THE HEALTHY HOME SERIES" button → /shop
- *   - any other link to the Etsy SHOP, anywhere in a page, service, article or event → /shop
- * What it never changes: sentences, product records, leads, or links to one particular Etsy listing (each needs its own replacement).
+ *   - any other link to Grace In Design's own Etsy SHOP, anywhere in a page, service, article or event → /shop (each old address is printed)
+ * What it never changes: sentences, product records, leads, links to one particular Etsy listing (each needs its own
+ * replacement), or links to other makers' Etsy shops.
  * Those are listed at the end with where to edit them. Safe to run repeatedly: a card or header that already has its new fields is left
  * as the admin set it.
  */
@@ -37,6 +38,9 @@ async function pagesAndBlocks() {
       if (draft && !same(draft.content, b.draftContent)) set.draftContent = draft.content as Record<string, unknown>;
       const notes = [...live.notes, ...(draft?.notes || []).map((n) => `${n} (unpublished draft)`)];
       if (Object.keys(set).length) await write(`${page.title} → ${b.type.replace(/_/g, " ")}:\n      ${notes.join("\n      ")}`, () => db.update(S.pageBlocks).set({ ...set, updatedAt: new Date() }).where(eq(S.pageBlocks.id, b.id)));
+      const c = live.content as { showButton?: boolean; cards?: { title?: string; showSecondary?: boolean }[] };
+      const off = page.key === "home-health" && b.type === "page_header" && c.showButton === false ? "its header button" : page.key === "hhr" && c.cards?.some((x) => /healthy home series/i.test(x.title || "") && x.showSecondary === false) ? "the Healthy Home Series card's second link" : "";
+      if (off) console.log(`Left alone: on ${page.title}, ${off} is switched off in the admin. Switch it on there if that wasn't intended.`);
       const where = `Content → Pages → ${page.title} → ${b.type.replace(/_/g, " ")}`;
       report(live.content, where); if (draft && !same(draft.content, live.content)) report(draft.content, `${where} (unpublished draft)`);
     }
@@ -49,14 +53,14 @@ async function pagesAndBlocks() {
 async function rows(name: string, table: typeof S.services | typeof S.posts | typeof S.ccEvents, where: string) {
   const all = (await db.select().from(table as typeof S.posts)) as unknown as ({ id: number; title: string } & Record<string, unknown>)[];
   for (const row of all) {
-    const next: Record<string, unknown> = {};
+    const next: Record<string, unknown> = {}; const old: string[] = [];
     for (const [k, v] of Object.entries(row)) {
       if (!(typeof v === "string" || (v && typeof v === "object" && !(v instanceof Date)))) continue;
       if (k === "sourceUrl" || k === "guid") continue; // where an imported article came from is a record, not a link of ours
-      const moved = moveShopLinks(v as Json); if (!same(moved, v)) next[k] = moved;
+      const moved = moveShopLinks(v as Json, old); if (!same(moved, v)) next[k] = moved;
       report(moved, `${where} → ${row.title} (${k})`);
     }
-    if (Object.keys(next).length) await write(`${name} “${row.title}”: Etsy shop link → /shop (${Object.keys(next).join(", ")})`, () => db.update(table as typeof S.posts).set({ ...next, updatedAt: new Date() } as never).where(eq((table as typeof S.posts).id, row.id)));
+    if (Object.keys(next).length) await write(`${name} “${row.title}” (${Object.keys(next).join(", ")}): ${old.map((u) => `link ${u} → /shop`).join("; ")}`, () => db.update(table as typeof S.posts).set({ ...next, updatedAt: new Date() } as never).where(eq((table as typeof S.posts).id, row.id)));
   }
 }
 

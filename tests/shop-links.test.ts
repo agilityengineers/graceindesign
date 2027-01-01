@@ -74,12 +74,12 @@ test("Etsy is retired: old records are recognised, nothing new can use it, Amazo
 
 test("shop-front links are told apart from single listings", () => {
   for (const v of ["https://www.etsy.com/shop/GraceInDesignStore", "etsy.com/shop/GraceInDesign?ref=x", "https://www.etsy.com/uk/shop/GraceInDesign", "https://graceindesign.etsy.com", "https://graceindesign.etsy.com/?section_id=1"]) assert.equal(isEtsyShopUrl(v), true, v);
-  for (const v of ["https://www.etsy.com/listing/4548113647/x", "https://graceindesign.etsy.com/listing/12/x", "https://www.etsy.com", "our Etsy shop", "https://notetsy.com/shop/x", "https://example.com/?u=https://www.etsy.com/shop/x", "", null]) assert.equal(isEtsyShopUrl(v), false, String(v));
+  for (const v of ["https://www.etsy.com/listing/4548113647/x", "https://graceindesign.etsy.com/listing/12/x", "https://www.etsy.com", "our Etsy shop", "https://notetsy.com/shop/x", "https://www.etsy.com/shop/KingstonCraftsCo", "https://kingstoncrafts.etsy.com", "https://help.etsy.com/hc/en-us/articles/1", "https://i.etsy.com/x.jpg", "https://graceindesign.etsy.com/en-ca/listing/12/x", "https://www.etsy.com/shop/GraceInDesign and more", "https://example.com/?u=https://www.etsy.com/shop/x", "", null]) assert.equal(isEtsyShopUrl(v), false, String(v));
 });
 test("links move; visible wording does not", () => {
   const html = `<p>Visit our <a class="x" href="https://www.etsy.com/shop/GraceInDesign">Etsy shop</a> or <a href='https://www.etsy.com/listing/1/a'>this one</a>.</p>`;
   assert.equal(moveShopLinks(html), `<p>Visit our <a class="x" href="/shop">Etsy shop</a> or <a href='https://www.etsy.com/listing/1/a'>this one</a>.</p>`);
-  assert.deepEqual(moveShopLinks({ a: ["https://etsy.com/shop/x", "Our Etsy shop"], n: 1, b: null }), { a: ["/shop", "Our Etsy shop"], n: 1, b: null });
+  assert.deepEqual(moveShopLinks({ a: ["https://etsy.com/shop/graceindesign", "Our Etsy shop"], n: 1, b: null }), { a: ["/shop", "Our Etsy shop"], n: 1, b: null });
 });
 test("the series card and the video page get their links once, and an admin's later edits are left alone", () => {
   const cards = [{ title: "AIP Products", href: "/a", cta: "Browse" }, { title: "GID Healthy Home Series", body: "In our Etsy shop.", cta: "Explore the collection", href: "https://www.etsy.com/shop/GraceInDesignStore", img: "media://x" }];
@@ -95,6 +95,20 @@ test("the series card and the video page get their links once, and an admin's la
   const off = { ...(head.content as object), showButton: false };
   assert.deepEqual(moveBlock("home-health", "page_header", off), { content: off, notes: [] });
   assert.deepEqual(moveBlock("about", "page_header", { title: "About" }), { content: { title: "About" }, notes: [] });
+});
+test("only the series card is set up; other cards just lose their Etsy address", () => {
+  const cards = [{ title: "AIP Products", cta: "Browse products", href: "https://www.etsy.com/shop/GraceInDesign" }, { title: "Home Health Series", cta: "Start the series", href: VIDEO_SERIES_PATH }, { title: "GID Healthy Home Series", cta: "Explore", href: "https://www.etsy.com/shop/GraceInDesignStore" }];
+  const r = moveBlock("hhr", "hhr_cards", { cards });
+  assert.deepEqual(r.content, { cards: [{ ...cards[0], href: "/shop" }, cards[1], { ...cards[2], cta: "Shop the collection", href: "/shop", ...pair }] });
+  assert.match(r.notes.join(), /etsy\.com\/shop\/GraceInDesign → \/shop/); // the old address is on record
+});
+test("links an admin cleared stay cleared; a card merely opened in the editor first is still set up", () => {
+  const cleared = { cards: [{ title: "GID Healthy Home Series", cta: "Buy guides", href: "/shop/bundle", secondaryCta: "", secondaryHref: "", showSecondary: false }] };
+  assert.deepEqual(moveBlock("hhr", "hhr_cards", cleared), { content: cleared, notes: [] });
+  const header = { title: "x", buttonLabel: "", buttonHref: "", showButton: false };
+  assert.deepEqual(moveBlock("home-health", "page_header", header), { content: header, notes: [] });
+  const opened = { cards: [{ ...cleared.cards[0], href: "https://www.etsy.com/shop/GraceInDesignStore" }] };
+  assert.equal((moveBlock("hhr", "hhr_cards", opened).content as typeof opened).cards[0].showSecondary, true);
 });
 test("leftover wording is reported in readable form", () => {
   assert.deepEqual(etsyMentions({ body: "<p>Sold in our <b>Etsy</b> shop.</p>", n: 3, list: ["x", "Etsy shop"] }), ["Sold in our Etsy shop.", "Etsy shop"]);
