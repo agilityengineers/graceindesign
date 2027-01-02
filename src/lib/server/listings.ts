@@ -5,7 +5,7 @@
  */
 import { eq } from "drizzle-orm";
 import { db, products } from "@/lib/db";
-import { asinFromUrl, amazonImageUrl, isListingUrl, isOwnImage, retailerFor, RETAILERS } from "@/lib/retailers";
+import { asinFromUrl, amazonImageUrl, isListingUrl, isOwnImage, isRetiredListing, retailerFor, RETAILERS } from "@/lib/retailers";
 import { getAmazonItems, paapiReady, type AmazonItem } from "@/lib/server/amazon";
 export * from "@/lib/retailers";
 
@@ -62,7 +62,7 @@ async function fetchPage(url: string, retailer: ReturnType<typeof retailerFor>):
     if (retailer === "amazon" && !/id="productTitle"/.test(html) && /captcha|robot check|Type the characters/i.test(html)) return null;
 
     let title = decode(first(/<span[^>]+id="productTitle"[^>]*>([\s\S]*?)<\/span>/i) || meta("og:title") || first(/<title>([^<]+)<\/title>/i) || "");
-    title = title.replace(/\s*[-|]\s*Etsy.*$/i, "").replace(/^Amazon\.com\s*:\s*/i, "").replace(/\s*[-|:]\s*Amazon\.com.*$/i, "").trim();
+    title = title.replace(/^Amazon\.com\s*:\s*/i, "").replace(/\s*[-|:]\s*Amazon\.com.*$/i, "").trim();
     const amount = meta("product:price:amount") || first(/"priceAmount"\s*:\s*"?([\d.]+)/, /class="a-offscreen">\$([\d,]+\.\d{2})</, /"price"\s*:\s*"?([\d.]+)"?/);
     const price = amount ? `$${Number(String(amount).replace(/,/g, "")).toFixed(2)}` : "$—";
     const image = first(/"hiRes"\s*:\s*"(https:[^"]+)"/, /id="landingImage"[^>]+data-old-hires="(https:[^"]+)"/, /id="landingImage"[^>]+src="(https:[^"]+)"/) || meta("og:image");
@@ -81,8 +81,8 @@ export function refreshedFields(p: { title: string; price: string; imageUrl: str
 
 /** Scheduled refresh of every visible listing: price, rating and the photo (unless one was uploaded). Titles and descriptions belong to the admin. */
 export async function syncProducts() {
-  // Products sold here ("own") have no store page to read: their price and photo are set in the admin.
-  const rows = (await db.select().from(products).where(eq(products.isActive, true))).filter((p) => p.retailer !== "own");
+  // Products sold here ("own") have no store page to read: their price and photo are set in the admin. Retired (Etsy) listings are left as they are.
+  const rows = (await db.select().from(products).where(eq(products.isActive, true))).filter((p) => p.retailer !== "own" && !isRetiredListing(p));
   // Amazon items with an ASIN go through the API in batches of ten when it is configured; everything else reads its page.
   const viaApi = new Map<number, ListingDetails>();
   if (await paapiReady()) {

@@ -1,7 +1,7 @@
 /**
  * Product catalog seed for the AIP Products page (/healthy-home-resources/aip-products).
- * Each entry links out to the store that sells it (Amazon for the curated home-safety picks, Etsy for Grace's own downloads);
- * checkout happens there. `npm run db:seed` inserts these on an empty database; `npm run content:products` adds the ones
+ * Each entry links out to the store that sells it (Amazon for the curated home-safety picks);
+ * checkout happens there. Grace's own downloads are sold in the site's shop instead (Admin → Products → Sell a product here). `npm run db:seed` inserts these on an empty database; `npm run content:products` adds the ones
  * missing from an existing database (matched by URL) without touching listings already edited in the admin.
  * Every listing starts on the AIP Products shelf; Amazon picks also start on the "wellness" shelf (WELLness-Products at the bottom of
  * Healthy Home Resources). Admin → Products changes where a listing shows under "Shows on".
@@ -16,11 +16,7 @@ export type ProductSeed = {
   shelves?: ShelfKey[];
 };
 
-export const ETSY_LISTING = "https://www.etsy.com/listing/4548113647/gid-home-readiness-assessment-aging-in";
-
 export const PRODUCTS: ProductSeed[] = [
-  // Grace's own download. Hidden until the price/listing is confirmed in Admin → Products ("Refresh from Etsy", then "Show").
-  { url: ETSY_LISTING, title: "GID Home Readiness Assessment — Aging In Place Checklist (PDF)", category: "Guides & checklists", image: "media://int.small-bath", featured: true, active: false },
   // Amazon picks carried over from the previous site's product page (https://graceindesign.funnelpages.com/products).
   // The links are Amazon searches for the exact product until the listing URLs from the old page (with any affiliate tag) are pasted
   // into Admin → Products → "Product link"; "Refresh from Amazon" then pulls the photo, price and rating. Descriptions condense the

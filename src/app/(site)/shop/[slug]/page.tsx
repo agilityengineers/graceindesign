@@ -44,7 +44,7 @@ export default async function ProductPage({ params }: Params) {
   const pageUrl = `${env.baseUrl}${shopPath(p.slug)}`;
   const body = p.longDescription || p.description;
   return (
-    <SiteFrame label="Shop" active="none">
+    <SiteFrame label="Shop" active="shop">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(p, pageUrl)).replace(/</g, "\\u003c") }} />
       <article className="gx" style={{ paddingTop: 56, paddingBottom: 104, display: "flex", flexDirection: "column", gap: 56 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>

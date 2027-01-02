@@ -63,7 +63,7 @@ async function main() {
   console.log("Settings …");
   for (const [key, value] of Object.entries(SETTINGS_DEFAULTS)) await db.insert(S.siteSettings).values({ key, value: value as unknown }).onConflictDoNothing();
   for (const [key, name, purpose, phase] of D.INTEGRATIONS) {
-    const status = key === "sendgrid" ? (env.sendgridApiKey ? "connected" : "not_connected") : key === "twilio" ? (env.twilio.sid ? "connected" : "not_connected") : key === "rss" ? "connected" : key === "etsy" ? "connected" : key === "cft" ? (env.cft.ssoSecret || env.cft.webhookSecret || env.cft.masterSecret ? "connected" : "not_connected") : key === "slack" ? (env.slack.webhookUrl ? "connected" : "not_connected") : key === "stripe" ? (env.stripe.secret ? "connected" : "planned") : phase >= 3 ? "not_connected" : "not_connected";
+    const status = key === "sendgrid" ? (env.sendgridApiKey ? "connected" : "not_connected") : key === "twilio" ? (env.twilio.sid ? "connected" : "not_connected") : key === "rss" ? "connected" : key === "cft" ? (env.cft.ssoSecret || env.cft.webhookSecret || env.cft.masterSecret ? "connected" : "not_connected") : key === "slack" ? (env.slack.webhookUrl ? "connected" : "not_connected") : key === "stripe" ? (env.stripe.secret ? "connected" : "planned") : phase >= 3 ? "not_connected" : "not_connected";
     await db.insert(S.integrations).values({ key, name, purpose, phase, status }).onConflictDoNothing();
   }
 
@@ -112,7 +112,7 @@ async function main() {
   console.log("Content …");
   await db.insert(S.teamMembers).values({ name: D.TEAM.name, title: D.TEAM.title, credentials: D.TEAM.credentials, quote: D.TEAM.quote, bio: D.TEAM.bio, bio2: D.TEAM.bio2, education: [...D.TEAM.education], credentialList: [...D.TEAM.credentialList], photoUrl: D.TEAM.photo, sort: 0 });
   for (const [i, [quote, who, where, slug]] of D.TESTIMONIALS.entries()) await db.insert(S.testimonials).values({ quote, who, whereLabel: where, serviceSlug: slug, sort: i });
-  for (const [i, p] of PRODUCTS.entries()) await db.insert(S.products).values(productRow(p, i)); // the Etsy download stays hidden until its price/listing is confirmed in the admin
+  for (const [i, p] of PRODUCTS.entries()) await db.insert(S.products).values(productRow(p, i))
   const rssIdByName: Record<string, number> = {};
   for (const [name, url, scope, country] of D.RSS_SOURCES) { const [r] = await db.insert(S.rssSources).values({ name, url, scope, country, lastSyncedAt: null, itemCount: 0 }).returning(); rssIdByName[name] = r.id; }
   for (const [slug, title, category, excerpt, image, origin, status, ago, scope, featured, sourceName] of D.POSTS) {

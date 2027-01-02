@@ -20,7 +20,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
   const refunded = order.status !== "paid";
   const ready = groups.filter((g) => g.files.length > 0);
   return (
-    <SiteFrame label="Shop" active="none" privatePage>
+    <SiteFrame label="Shop" active="shop" privatePage>
       <section className="gx" style={{ paddingTop: 72, paddingBottom: 104, maxWidth: 860, display: "flex", flexDirection: "column", gap: 28 }}>
         <header style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <span className="eyebrow">Order {order.externalId} · {fmtDate(order.createdAt, { month: "long", day: "numeric", year: "numeric" })}</span>

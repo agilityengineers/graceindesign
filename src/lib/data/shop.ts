@@ -47,9 +47,3 @@ export async function getIncludedFiles(productIds: number[]) {
   if (productIds.length === 0) return [];
   return db.select({ id: productFiles.id, productId: productFiles.productId, name: productFiles.name, size: productFiles.size }).from(productFiles).where(inArray(productFiles.productId, productIds)).orderBy(asc(productFiles.sort), asc(productFiles.id));
 }
-
-/** Whether the shop has anything to show: the menu and footer only link to it once it does. */
-export const shopIsOpen = cache(async (): Promise<boolean> => {
-  try { return !!(await db.query.products.findFirst({ columns: { id: true }, where: and(eq(products.retailer, OWN_RETAILER), eq(products.isActive, true), isNotNull(products.slug)) })); }
-  catch { return false; }
-});

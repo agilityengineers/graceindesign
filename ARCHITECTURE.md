@@ -13,7 +13,7 @@ Think of the app as one house with three doors: the **public site** visitors wal
 | Email / SMS / Slack | SendGrid (four verified senders, `src/lib/email-senders.ts`), SMS through Call Flow Tracker's Twilio (fallback: direct Twilio), Slack incoming webhook — all through the `outbox` table / `src/lib/server/notify.ts` |
 | PDFs / calendar | `pdf-lib` (checklist, proposals), server-generated `.ics` |
 | Newsletter | Insta-Newsletter is the list of record and the sender. The website captures sign-ups (two public forms) and pushes each one to Insta-Newsletter's v1 API (`src/lib/server/insta-newsletter.ts`, key from `INSTA_NEWSLETTER_*` secrets or pasted in Admin → Newsletter); the `newsletter` cron job retries. See `docs/insta-newsletter-integration.md` |
-| Products | Catalog in Postgres linking out to Amazon (Associates tracking id, add-to-cart links, optional Product Advertising API 5 in `src/lib/server/amazon.ts`) or Etsy; details read from the store page otherwise (`src/lib/server/listings.ts`). Named shelves (`src/lib/shelves.ts`) put curated listings on pages, e.g. WELLness-Products at the bottom of Healthy Home Resources. See `docs/products.md` |
+| Products | Catalog in Postgres linking out to Amazon (Associates tracking id, add-to-cart links, optional Product Advertising API 5 in `src/lib/server/amazon.ts`) or another store, plus the products sold here at `/shop`; details read from the store page otherwise (`src/lib/server/listings.ts`). Named shelves (`src/lib/shelves.ts`) put curated listings on pages, e.g. WELLness-Products at the bottom of Healthy Home Resources. See `docs/products.md` |
 | Shop | Products sold here (`products.retailer = "own"`) at `/shop`: catalog, product pages, search, reviews and file delivery on the site; payment on ThriveCart (Stripe behind it), which notifies `/api/webhooks/thrivecart`. Files are private under `store/` and reach buyers through `/shop/order/<token>`. See `docs/store.md` |
 | Auth | Magic links + DB sessions + signed cookie; roles owner/editor/sales/social, super admin flag |
 | Hosting | Replit Autoscale (`.replit`), port 5000 → 80 |
@@ -28,7 +28,7 @@ src/components/site/   nav, footer, heroes, carousels, consultation form, block 
 src/components/admin/  shell, nav, drawers, boards, sortable lists, block editor, hero editor
 src/lib/db/            schema, constants (client-safe), pool
 src/lib/auth/          sessions, magic links, CFT SSO, signed routes
-src/lib/server/        domain logic: consult, projects, settings, outbox, webhooks, cron, rss, etsy, social, sequences, stripe, esign, hubspot, magnific, storage, pdf, ics
+src/lib/server/        domain logic: consult, projects, settings, outbox, webhooks, cron, rss, listings, social, sequences, stripe, esign, hubspot, magnific, storage, pdf, ics
 src/lib/actions/       "use server" actions used by admin forms (auth + audit + redirect with toast)
 src/lib/seed-data/     prototype content ported verbatim (services, form schema, pages/blocks, media slots, demo data)
 scripts/               migrate, seed, reset, cron runner, media fetcher
@@ -47,7 +47,7 @@ tests/                 smoke test and screenshot helper
 
 ## Scheduled work
 
-`/api/cron/<job>` (bearer `CRON_SECRET`) or `npm run cron -- <job>` runs: `reminders` (24h booking reminders), `rss`, `etsy`, `social` (publish due posts, sync feeds), `drips`, `webhooks` (retry deliveries), `outbox` (retry queued mail/SMS), `hubspot`, `newsletter` (push website sign-ups that have not reached Insta-Newsletter yet), `lead_cleanup` (delete leads that have sat in an auto-delete board column, e.g. Trash, past its day limit), `store` (ask shop buyers for a review a week after their purchase), or `all`. Each run is logged in `cron_runs`. The command form is plain Node (tsx), not a Next.js build, so nothing on `src/lib/server/cron.ts`'s import chain may import `server-only`; `npm run test:cron` checks that. On Replit, create a Scheduled Deployment that runs `npm run cron -- all` every 15 minutes (plus `rss` hourly if you prefer a separate cadence).
+`/api/cron/<job>` (bearer `CRON_SECRET`) or `npm run cron -- <job>` runs: `reminders` (24h booking reminders), `rss`, `listings` (store prices and photos; the old name `etsy` still works), `social` (publish due posts, sync feeds), `drips`, `webhooks` (retry deliveries), `outbox` (retry queued mail/SMS), `hubspot`, `newsletter` (push website sign-ups that have not reached Insta-Newsletter yet), `lead_cleanup` (delete leads that have sat in an auto-delete board column, e.g. Trash, past its day limit), `store` (ask shop buyers for a review a week after their purchase), or `all`. Each run is logged in `cron_runs`. The command form is plain Node (tsx), not a Next.js build, so nothing on `src/lib/server/cron.ts`'s import chain may import `server-only`; `npm run test:cron` checks that. On Replit, create a Scheduled Deployment that runs `npm run cron -- all` every 15 minutes (plus `rss` hourly if you prefer a separate cadence).
 
 ## Call Flow Tracker integration (switched on after launch)
 

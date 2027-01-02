@@ -13,7 +13,7 @@ import { renderTemplate, enrollLeadInSequences } from "@/lib/server/sequences";
 import { sendProposal } from "@/lib/server/esign";
 import { emitEvent, deliver, GID_EVENTS, isSafeUrl, type GidEvent } from "@/lib/server/webhooks";
 import { encrypt, randomToken } from "@/lib/server/crypto";
-import { runJob, JOBS, type Job } from "@/lib/server/cron";
+import { runJob, jobNamed } from "@/lib/server/cron";
 import { runHubspotSync, syncLeadToHubspot, syncProjectToHubspot } from "@/lib/server/hubspot";
 
 const OPS = "/admin/ops";
@@ -160,8 +160,8 @@ export async function purgeOutbox(_formData: FormData) {
   await adminAction("ops", "outbox", "purge", async () => { const r = await db.delete(outbox).where(sql`${outbox.createdAt} < now() - interval '30 days'`).returning({ id: outbox.id }); return r.length; }, { back: tab("outbox"), ok: "Messages older than 30 days removed", entityId: (n) => n, revalidate: [OPS] });
 }
 export async function runCronJob(formData: FormData) {
-  const job = str(formData.get("job")) as Job;
-  await adminAction("ops", "cron", job, async () => { if (!JOBS.includes(job)) throw new Error("Unknown job"); return runJob(job); }, { back: tab("jobs"), ok: `Job “${job}” finished — see the log below`, entityId: () => job, revalidate: [OPS, "/admin"] });
+  const name = str(formData.get("job")); const job = jobNamed(name);
+  await adminAction("ops", "cron", job ?? name, async () => { if (!job) throw new Error("Unknown job"); return runJob(job); }, { back: tab("jobs"), ok: `Job “${job}” finished — see the log below`, entityId: () => job ?? name, revalidate: [OPS, "/admin"] });
 }
 export async function hubspotSyncNow(formData: FormData) {
   const kind = str(formData.get("kind"));

@@ -13,12 +13,28 @@ const isVideoKey = (k: string) => /^video$/i.test(k);
 const isImageKey = (k: string) => /img|photo|image|logo|avatar|thumb|poster/i.test(k);
 const isImageVal = (v: unknown) => typeof v === "string" && (/^media:\/\//.test(v) || /^\/api\/media\//.test(v) || /^\/(media|assets)\//.test(v) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(v));
 const isLong = (k: string, v: string) => v.length > 80 || /\n|<p>|<br/.test(v) || /^(body|text|intro|sub|blurb|description|quote|summary|note|html|line)$/i.test(k);
-/** Plain labels for fields whose key alone doesn't say enough: a Home Health Series episode's video CTA (src/lib/episodes.ts). */
+/**
+ * Plain labels for fields whose key alone doesn't say enough: a Home Health Series episode's video CTA (src/lib/episodes.ts), a resource
+ * card's links, a page header's button. "cards.cta" names a field only inside a list called `cards`.
+ */
 const LABELS: Record<string, string> = {
   hideProductLink: "Hide the CTA on this video",
   ctaText: "CTA text (blank = site-wide wording)",
   ctaLink: "CTA link (only for “Another page or website”)",
+  secondaryCta: "Secondary CTA label",
+  secondaryHref: "Secondary CTA destination",
+  showSecondary: "Show secondary CTA",
+  buttonLabel: "Button label",
+  buttonHref: "Button destination",
+  showButton: "Show button",
+  "cards.cta": "Primary CTA label",
+  "cards.href": "Primary CTA destination (a page, a website, or an uploaded PDF)",
   featuredManufacturer: "Featured manufacturer (recorded on leads, never shown)",
+};
+/** The help line under a link field that isn't an upload field. */
+const LINK_HINTS: Record<string, string> = {
+  secondaryHref: "A site page (/shop) or a website (https://…). The card shows this link only when it is switched on and has both a label and a destination. With it showing, the two links work separately and the card itself is no longer clickable.",
+  buttonHref: "A site page (/shop), a website (https://…), or /contact to open the consultation form. The button shows only when it is switched on and has both a label and a destination.",
 };
 const human = (k: string) => LABELS[k] || k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const setAt = (obj: Json, path: (string | number)[], value: Json): Json => {
@@ -55,7 +71,8 @@ function Fields({ value, path, update }: { value: Record<string, Json>; path: (s
 }
 
 function Field({ k, v, path, update }: { k: string; v: Json; path: (string | number)[]; update: (p: (string | number)[], v: Json) => void }) {
-  const label = human(String(k)); const name = path.join(".");
+  const list = path.length > 2 && typeof path[path.length - 2] === "number" ? String(path[path.length - 3]) : "";
+  const own = LABELS[`${list}.${k}`]; const label = own || human(String(k)); const name = path.join(".");
   const full: React.CSSProperties = { gridColumn: "1/-1" };
   if (typeof v === "boolean") return <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, height: 40 }}><input type="checkbox" checked={v} onChange={(e) => update(path, e.target.checked)} />{label}</label>;
   if (typeof v === "number") return <label className="label label-caps">{label}<input type="number" value={v} onChange={(e) => update(path, Number(e.target.value))} className="admin-input admin-input-sm" /></label>;
@@ -70,10 +87,11 @@ function Field({ k, v, path, update }: { k: string; v: Json; path: (string | num
     if (String(k) === "ctaDestination") return <label className="label label-caps">CTA leads to<select value={toVideoCtaDestination(s)} onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm">{VIDEO_CTA_DESTINATIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}</select></label>;
     if (String(k) === "ctaText") return <label className="label label-caps">{label}<input value={s} maxLength={80} placeholder="e.g. Consult With GID" onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /></label>;
     if (String(k) === "ctaLink") return <label className="label label-caps" style={full}>{label}<input value={s} placeholder="A site page (/services/aging-in-place) or a website (https://…)" onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /><span style={{ fontSize: 11, color: "#8c95a8", textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>Websites open in a new tab and are tagged as coming from this episode. Left blank, the CTA goes to the product information form.</span></label>;
+    if (LINK_HINTS[String(k)]) return <label className="label label-caps" style={full}>{label}<input value={s} placeholder="e.g. /shop" onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /><span style={{ fontSize: 11, color: "#8c95a8", textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>{LINK_HINTS[String(k)]}</span></label>;
     if (String(k) === "city") return <label className="label label-caps">City (United States events only; blank = every city)<input value={s} placeholder="e.g. Atlanta" onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /></label>;
     if (isFileKey(String(k))) return (
       <div style={{ ...full, display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, alignItems: "end" }}>
-        <label className="label label-caps">{String(k).toLowerCase() === "href" ? "Link (a page, a website, or an uploaded PDF)" : String(k).toLowerCase() === "pdf" ? "Your own PDF (optional; replaces the generated one once the page is published)" : `${label} (PDF)`}<input value={s} placeholder={String(k).toLowerCase() === "href" ? "e.g. /news/my-article or upload a PDF →" : "Upload a PDF →"} onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /></label>
+        <label className="label label-caps">{own ? own : String(k).toLowerCase() === "href" ? "Link (a page, a website, or an uploaded PDF)" : String(k).toLowerCase() === "pdf" ? "Your own PDF (optional; replaces the generated one once the page is published)" : `${label} (PDF)`}<input value={s} placeholder={String(k).toLowerCase() === "href" ? "e.g. /news/my-article or upload a PDF →" : "Upload a PDF →"} onChange={(e) => update(path, e.target.value)} className="admin-input admin-input-sm" /></label>
         <UploadButton label={`Upload PDF (max ${PDF_UPLOAD_MAX_MB} MB)`} accept=".pdf,application/pdf" onUploaded={(r) => update(path, r.url)} />
         {s && /\.pdf(\?|#|$)/i.test(s) && <a href={s} target="_blank" rel="noreferrer" style={{ gridColumn: "1/-1", fontSize: 11 }}>Open current PDF ↗</a>}
       </div>);

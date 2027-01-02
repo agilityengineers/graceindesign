@@ -1,6 +1,6 @@
 /**
  * The shop: products Grace In Design sells itself (digital downloads first), as opposed to the Amazon
- * and Etsy listings the catalog links out to. Client-safe and pure — no database, no network — so
+ * and other-store listings the catalog links out to. Client-safe and pure — no database, no network — so
  * `tsx --test tests/store.test.ts` can exercise every rule.
  *
  * Who does what: the website is the shop floor (catalog, product pages, search, reviews) and the

@@ -152,6 +152,8 @@ p { margin: 0; }
 .btn-md { height: 56px; padding: 0 30px; font-size: 15px; }
 .btn-sm { height: 38px; padding: 0 16px; font-size: 12px; }
 .btn-xs { height: 32px; padding: 0 12px; font-size: 11px; }
+/* A button whose wording an editor types: on a phone a long label wraps instead of running off the screen. */
+@media (max-width: 720px) { .btn-wrap { white-space: normal; height: auto; min-height: 48px; max-width: 100%; padding-top: 12px; padding-bottom: 12px; line-height: 1.3; text-align: center; } }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 
 /* Chips & pills */
@@ -164,6 +166,12 @@ p { margin: 0; }
 .card { background: #fff; border: 1px solid var(--border-2); border-radius: 14px; }
 .card-hover { transition: box-shadow 0.25s, transform 0.25s; }
 .card-hover:hover { box-shadow: var(--shadow-card); }
+
+/* Resource cards (`hhr_cards`): photo, text, links. With subgrid the three parts share the row's tracks, so links line up whatever the text length. */
+.res-card { display: flex; flex-direction: column; border: 1px solid #e9ecf1; border-radius: 18px; overflow: hidden; color: #1a2238; }
+.res-card-links { display: flex; flex-direction: column; align-items: flex-start; padding: 12px 28px 24px; margin-top: auto; }
+.res-card-links > * { padding: 4px 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
+@supports (grid-template-rows: subgrid) { .res-card { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; } .res-card-links { margin-top: 0; } }
 .card-lift:hover { transform: translateY(-2px); }
 
 /* Inputs */
@@ -264,12 +272,19 @@ p { margin: 0; }
 .nav-dd-all { display: block; margin-top: 4px; padding: 11px 14px; border-top: 1px solid var(--border-3); font-size: 13px; font-weight: 500; color: var(--link); }
 .nav-burger { display: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border-2); background: #fff; align-items: center; justify-content: center; cursor: pointer; }
 .mobile-nav { display: none; }
-@media (max-width: 1024px) {
+/* Seven menu items need about 1400px at full spacing: closer together on small laptops, the menu button below 1280px. */
+@media (max-width: 1420px) {
+  .site-header { gap: 24px; }
+  .site-nav { gap: 16px; font-size: 13.5px; }
+}
+@media (max-width: 1279px) {
   .site-nav { display: none; }
   .nav-burger { display: inline-flex; }
   .mobile-nav { display: flex; flex-direction: column; gap: 2px; padding: 12px var(--gutter) 24px; background: #fff; border-bottom: 1px solid var(--border-3); }
   .mobile-nav a { padding: 12px 10px; border-radius: 8px; font-size: 15px; font-weight: 600; }
   .mobile-nav a.sub { padding-left: 26px; font-weight: 500; color: var(--body); }
+}
+@media (max-width: 1024px) {
   .util-bar .util-mid { display: none; }
 }
 @media (max-width: 720px) {

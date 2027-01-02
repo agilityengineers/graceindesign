@@ -63,7 +63,7 @@ The script applies sensible defaults; each of these is a one-field edit in the a
 
 1. Free 15-minute consultation: the hero now says "Book a Free 15-Minute Call" and the form rail says "Free · No obligation". If the call is not free, change the CTA in Hero editor → Homepage and the rail text in `src/components/site/ConsultForm.tsx`.
 2. Footer service-area line: the address fields are empty. Type an approved line (for example "Serving Metro Atlanta") into Site settings → Contact & footer → Address.
-3. Products: confirm the Home Readiness Assessment listing URL and price in Admin → Products, press "Refresh from Etsy", then show it. Paste further listing URLs to add them.
+3. Products: the Home Readiness Assessment was an Etsy listing. Etsy is retired: create it under Admin → Products → **Sell a product here** instead (`docs/store.md`).
 4. Events and directory: add genuine events; verify the nine curated directory organizations.
 5. Articles: the eleven drafts are topic ideas, not published pieces. Publish only what Grace writes. Confirm the RSS feed URLs in Admin → RSS feeds and Caribbean Connection → Sources, then "Sync now" each one.
 6. Home Health Series episodes and WELLness guides are prototype content typed into code (`src/lib/seed-data/demo.ts`: `EPISODES`, `WELLNESS_GROUPS`) with no real videos or downloads behind them. Either supply the real episodes and guides or unpublish those two pages in Content → Pages until they exist.

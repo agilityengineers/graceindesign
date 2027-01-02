@@ -4,8 +4,7 @@ import { asc } from "drizzle-orm";
 import { requireArea } from "@/lib/auth/session";
 import { db, products } from "@/lib/db";
 import { getMediaMap, resolveImg } from "@/lib/data/media";
-import { env } from "@/lib/env";
-import { RETAILERS, RETAILER_KEYS, asRetailer, retailerLabel, asinFromUrl } from "@/lib/retailers";
+import { RETAILERS, RETAILER_KEYS, asRetailer, retailerLabel, asinFromUrl, isRetiredListing } from "@/lib/retailers";
 import { SHELVES, SHELF_KEYS, onShelf } from "@/lib/shelves";
 import { paapiReady, getAmazonShop, searchAmazon, type AmazonItem } from "@/lib/server/amazon";
 import AdminShell from "@/components/admin/AdminShell";
@@ -47,11 +46,12 @@ export default async function ProductsAdmin({ searchParams }: { searchParams: Pr
   const q = (sp.q || "").trim();
   let search: { items: AmazonItem[]; total: number } | null = null; let searchError = "";
   if (paapi && q) { try { search = await searchAmazon(q); } catch (e) { searchError = (e as Error).message; } }
-  const featured = rows.filter((p) => p.featured && p.isActive).length;
-  const visible = rows.filter((p) => p.isActive).length;
+  const shown = (p: (typeof rows)[number]) => p.isActive && !isRetiredListing(p); // retired (Etsy) listings never reach visitors
+  const featured = rows.filter((p) => p.featured && shown(p)).length;
+  const visible = rows.filter(shown).length;
   const categories = Array.from(new Set([...rows.map((r) => r.category), ...DEFAULT_CATEGORIES])).filter(Boolean);
   const counts = rows.reduce<Record<string, number>>((acc, p) => { const k = asRetailer(p.retailer); acc[k] = (acc[k] || 0) + 1; return acc; }, {});
-  const shelfCounts = SHELF_KEYS.map((k) => ({ shelf: SHELVES[k], n: rows.filter((p) => p.isActive && onShelf(p.shelves, k)).length }));
+  const shelfCounts = SHELF_KEYS.map((k) => ({ shelf: SHELVES[k], n: rows.filter((p) => shown(p) && onShelf(p.shelves, k)).length }));
   const subtitle = [`${rows.length} listing${rows.length === 1 ? "" : "s"} (${visible} shown)`, ...Object.entries(counts).map(([k, n]) => `${n} on ${RETAILERS[asRetailer(k)].name}`), ...shelfCounts.map(({ shelf, n }) => `${n} on ${shelf.name}`), `${featured} featured on the homepage`].join(" · ");
   const cartOn = !!shop.tag && shop.cartButtons;
   return (
@@ -90,10 +90,10 @@ export default async function ProductsAdmin({ searchParams }: { searchParams: Pr
           </Link>); })}
       </Card>
 
-      <Card title="Add a product" sub={<>Paste a product link. We read the title, photo, price and rating from the store{paapi ? " (through the Amazon API for Amazon links)" : ""}; Amazon sometimes declines automated requests, so check the card afterwards and fill in anything missing. Choose your own photo here, or on the card later, when you'd rather not use the store's. Etsy shop: <a href={env.etsyShopUrl} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9" }}>{env.etsyShopUrl}</a></>}>
+      <Card title="Add a product" sub={<>Paste a product link. We read the title, photo, price and rating from the store{paapi ? " (through the Amazon API for Amazon links)" : ""}; Amazon sometimes declines automated requests, so check the card afterwards and fill in anything missing. Choose your own photo here, or on the card later, when you'd rather not use the store's. Selling something of your own? Use “Sell a product here” above.</>}>
         <form action={addProduct} encType="multipart/form-data" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) 170px 190px", gap: 10, alignItems: "end" }}>
-            <Field label="Product link"><input name="url" placeholder="https://www.amazon.com/dp/… or https://www.etsy.com/listing/…" className="admin-input admin-input-sm" required /></Field>
+            <Field label="Product link"><input name="url" placeholder="https://www.amazon.com/dp/…" className="admin-input admin-input-sm" required /></Field>
             <Field label="Store"><select name="retailer" defaultValue="" className="admin-input admin-input-sm"><option value="">Detect from the link</option>{RETAILER_KEYS.map((k) => <option key={k} value={k}>{RETAILERS[k].name}</option>)}</select></Field>
             <Field label="Category"><input name="category" list="pcats" placeholder="e.g. Hydration" className="admin-input admin-input-sm" /></Field>
           </div>
@@ -137,15 +137,15 @@ export default async function ProductsAdmin({ searchParams }: { searchParams: Pr
       <Card title="Catalog" sub="Drag to reorder; every page follows this order. Titles and descriptions you type here are kept; the scheduled refresh only updates prices, ratings and photos you haven't replaced. Changing a product's link reads the new listing's photo, price and rating.">
         {rows.length === 0 && <p style={{ fontSize: 13, color: "#8c95a8", margin: 0 }}>No products yet — add one above.</p>}
         <Sortable ids={rows.map((r) => r.id)} onReorder={reorderProducts} handleTop>
-          {rows.map((p) => { const r = asRetailer(p.retailer); const asin = r === "amazon" ? asinFromUrl(p.url) : null; return (
-            <div key={p.id} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10, padding: 14, borderRadius: 12, border: "1px solid #eef0f4", background: p.isActive ? "#fff" : "#f7f9fc", opacity: p.isActive ? 1 : .65 }}>
+          {rows.map((p) => { const r = asRetailer(p.retailer); const retired = isRetiredListing(p); const isShown = shown(p); const asin = r === "amazon" ? asinFromUrl(p.url) : null; return (
+            <div key={p.id} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10, padding: 14, borderRadius: 12, border: "1px solid #eef0f4", background: isShown ? "#fff" : "#f7f9fc", opacity: isShown ? 1 : .65 }}>
               <form action={productAction} encType="multipart/form-data" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <input type="hidden" name="productId" value={p.id} /><input type="hidden" name="op" value="update" />
                 <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 1fr) minmax(0, 2fr)", gap: 14, alignItems: "start" }}>
                   <ImagePicker label="Photo" name="imageUrl" fileName="image_file" defaultValue={p.imageUrl || ""} preview={p.imageUrl ? resolveImg(map, p.imageUrl) : undefined} width={96} height={96} />
                   <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 150px", gap: 10 }}>
                     <Field label="Title"><input name="title" defaultValue={p.title} className="admin-input admin-input-sm" /></Field>
-                    <Field label="Store"><select name="retailer" defaultValue={r} className="admin-input admin-input-sm">{RETAILER_KEYS.map((k) => <option key={k} value={k}>{RETAILERS[k].name}</option>)}</select></Field>
+                    <Field label="Store"><select name="retailer" defaultValue={r} className="admin-input admin-input-sm">{!RETAILER_KEYS.includes(r) && <option value={r}>{RETAILERS[r].name}</option>}{RETAILER_KEYS.map((k) => <option key={k} value={k}>{RETAILERS[k].name}</option>)}</select></Field>
                     <Field label="Product link" span><input name="url" defaultValue={p.url} placeholder="https://…" className="admin-input admin-input-sm" /></Field>
                   </div>
                 </div>
@@ -168,11 +168,12 @@ export default async function ProductsAdmin({ searchParams }: { searchParams: Pr
                 <a href={p.url} target="_blank" rel="noreferrer" style={{ color: "#3f9ad9" }}>View on {retailerLabel(r)} ↗</a>
                 {r === "amazon" && (asin ? <span>ASIN {asin}{cartOn ? " · cart button on" : ""}</span> : <span style={{ color: "#b45309" }}>no ASIN in this link — paste the full product link (…/dp/…) to get the photo and the cart button</span>)}
                 <span>{p.lastSyncedAt ? `synced ${relativeDay(p.lastSyncedAt)}` : "not synced"}</span>
-                {!p.imageUrl && <span style={{ color: "#b45309" }}>no photo yet — upload one above or refresh from the store</span>}
-                {!p.isActive && <span style={{ color: "#b45309", fontWeight: 600 }}>hidden everywhere</span>}
+                {retired && <span style={{ color: "#b45309" }}>kept for your records, never shown to visitors — to sell it on the site, use “Sell a product here” above</span>}
+                {!p.imageUrl && !retired && <span style={{ color: "#b45309" }}>no photo yet — upload one above or refresh from the store</span>}
+                {!isShown && <span style={{ color: "#b45309", fontWeight: 600 }}>hidden everywhere</span>}
                 <span style={{ marginLeft: "auto", display: "flex", gap: 14, alignItems: "center" }}>
-                  <form action={productAction}><input type="hidden" name="productId" value={p.id} /><input type="hidden" name="op" value="refresh" /><button type="submit" className="link-btn link-muted">Refresh from {r === "other" ? "the store" : RETAILERS[r].name}</button></form>
-                  <form action={productAction}><input type="hidden" name="productId" value={p.id} /><input type="hidden" name="op" value="active" /><button type="submit" className="link-btn link-muted">{p.isActive ? "Hide" : "Show"}</button></form>
+                  {!retired && <form action={productAction}><input type="hidden" name="productId" value={p.id} /><input type="hidden" name="op" value="refresh" /><button type="submit" className="link-btn link-muted">Refresh from {r === "other" ? "the store" : RETAILERS[r].name}</button></form>}
+                  {!retired && <form action={productAction}><input type="hidden" name="productId" value={p.id} /><input type="hidden" name="op" value="active" /><button type="submit" className="link-btn link-muted">{p.isActive ? "Hide" : "Show"}</button></form>}
                   <form action={productAction}><input type="hidden" name="productId" value={p.id} /><input type="hidden" name="op" value="delete" /><ConfirmButton message={`Remove “${p.title}” from the catalog?`}>Remove</ConfirmButton></form>
                 </span>
               </div>

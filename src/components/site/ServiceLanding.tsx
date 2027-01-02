@@ -7,6 +7,7 @@ import { ConsultButton } from "./ConsultContext";
 import { Star, Check } from "@/components/ui/Icons";
 import { InquiryCta } from "./ProductInquiryCta";
 import { getSetting } from "@/lib/server/settings";
+import { navLabels } from "@/lib/site-labels";
 import { serviceShowsInquiry, toPostInquiry } from "@/lib/product-inquiry";
 import { serviceHref } from "@/lib/data/site";
 import { db, formFields } from "@/lib/db";
@@ -20,8 +21,9 @@ export default async function ServiceLanding({ s, all, heroStyle }: { s: Svc; al
   const slug = s.slug;
   const extras = s.pathId ? await db.select().from(formFields).where(and(eq(formFields.scope, "path"), eq(formFields.pathId, s.pathId), eq(formFields.visible, true))).orderBy(asc(formFields.sort)) : [];
   const isPartners = slug === "aip-partners";
-  const others: { title: string; href: string }[] = isPartners
-    ? [{ title: "AIP Products", href: "/healthy-home-resources/aip-products" }, { title: "WELLness Resources", href: "/healthy-home-resources/wellness" }, { title: "Home Health Series", href: "/healthy-home-resources/home-health-series" }, { title: "Aging In Place & Home Assessments", href: "/services/aging-in-place" }]
+  const nav = isPartners ? navLabels(await getSetting("nav_labels")) : null;
+  const others: { title: string; href: string }[] = nav
+    ? [{ title: nav.aipProducts, href: "/healthy-home-resources/aip-products" }, { title: nav.wellness, href: "/healthy-home-resources/wellness" }, { title: nav.homeHealth, href: "/healthy-home-resources/home-health-series" }, { title: "Aging In Place & Home Assessments", href: "/services/aging-in-place" }]
     : all.filter((x) => x.slug !== slug && x.navGroup === "services" && !x.parentId).map((x) => ({ title: x.title, href: serviceHref(x.slug) }));
   const rel: Record<string, string[]> = { residential: ["design-refresh", "model-home"], "design-refresh": ["residential", "model-home"], "aging-in-place": ["virtual-assessment"], "virtual-assessment": ["aging-in-place", "aip-partners"], "model-home": ["residential", "design-refresh"] };
   for (const r of (rel[slug] || []).slice().reverse()) { const x = all.find((y) => y.slug === r); if (x) others.unshift({ title: x.title, href: serviceHref(x.slug, x.parentId ? all.find((p) => p.id === x.parentId)?.slug : null) }); }

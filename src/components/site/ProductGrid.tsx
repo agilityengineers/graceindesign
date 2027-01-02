@@ -1,7 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Heart, ArrowUpRight } from "@/components/ui/Icons";
+import { Heart, ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
 import { amazonCartUrl } from "@/lib/retailers";
+import { SHOP_PATH } from "@/lib/store";
 
 export type GridProduct = { id: number; title: string; description: string; category: string; price: string; reviews: string; synced: boolean; type: string; tag: string; img: string; url: string; asin: string | null; cartUrl: string; retailer: string; retailerLabel: string };
 export type GridShop = { tag: string; marketplace: string; cartButtons: boolean };
@@ -10,7 +12,7 @@ const placeholder = (label: string) => `/api/placeholder?label=${encodeURICompon
 const hasPrice = (p: string) => !!p && p !== "$—" && p !== "—";
 
 /** Filterable product grid. Categories come from the products themselves (the block's list only sets their order), so a filter never points at an empty shelf. */
-export default function ProductGrid({ title, categories, products, shopUrl, disclosure, shop }: { title: string; categories?: string[]; products: GridProduct[]; shopUrl: string; disclosure?: string; shop?: GridShop }) {
+export default function ProductGrid({ title, categories, products, disclosure, shop }: { title: string; categories?: string[]; products: GridProduct[]; disclosure?: string; shop?: GridShop }) {
   const cats = useMemo(() => {
     const seen = new Set<string>(); const out: string[] = [];
     for (const c of [...(categories || []), ...products.map((p) => p.category)]) {
@@ -27,8 +29,8 @@ export default function ProductGrid({ title, categories, products, shopUrl, disc
   if (products.length === 0) return (
     <section className="gx" style={{ paddingTop: 72, paddingBottom: 104, display: "flex", flexDirection: "column", gap: 20 }}>
       <h2 className="h2" style={{ fontSize: 40 }}>{title}</h2>
-      <p style={{ maxWidth: 560, fontSize: 16, lineHeight: 1.7, color: "#4b5569" }}>New picks are being added. In the meantime, browse everything currently available in our Etsy shop.</p>
-      <a href={shopUrl} target="_blank" rel="noreferrer" className="btn btn-navy" style={{ alignSelf: "flex-start" }}>Visit our Etsy shop <ArrowUpRight size={12} /></a>
+      <p style={{ maxWidth: 560, fontSize: 16, lineHeight: 1.7, color: "#4b5569" }}>New picks are being added. In the meantime, browse the guides and checklists in our own shop.</p>
+      <Link href={SHOP_PATH} className="btn btn-navy" style={{ alignSelf: "flex-start" }}>Visit our shop <ArrowRight /></Link>
     </section>
   );
   return (

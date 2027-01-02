@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Social } from "@/components/ui/Icons";
 import type { SocialLink, ContactSettings } from "@/lib/server/settings";
+import type { NavLabels } from "@/lib/site-labels";
+import { SHOP_PATH } from "@/lib/store";
 
 const ICONS: Record<string, () => React.JSX.Element> = { Facebook: Social.Facebook, Instagram: Social.Instagram, LinkedIn: Social.LinkedIn, Pinterest: Social.Pinterest, YouTube: Social.YouTube };
 
-export default function SiteFooter({ contact, footer, social, isAdmin, etsyUrl, reviewUrl = "", shop = false }: { contact: ContactSettings; footer: { blurb: string; copyright: string }; social: SocialLink[]; isAdmin: boolean; etsyUrl: string; reviewUrl?: string; /** The site's own shop has products to show. */ shop?: boolean }) {
+export default function SiteFooter({ contact, footer, social, isAdmin, labels, reviewUrl = "" }: { contact: ContactSettings; footer: { blurb: string; copyright: string }; social: SocialLink[]; isAdmin: boolean; labels: NavLabels; reviewUrl?: string }) {
   return (
     <footer className="gx" style={{ background: "#1a2238", color: "#fff", paddingTop: 80, paddingBottom: 40, display: "flex", flexDirection: "column", gap: 56 }}>
       <div className="footer-grid">
@@ -16,25 +18,24 @@ export default function SiteFooter({ contact, footer, social, isAdmin, etsyUrl, 
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <span className="eyebrow eyebrow-sky" style={{ letterSpacing: ".16em" }}>Company</span>
-          <Link href="/" style={{ color: "#fff", fontSize: 14 }}>Home</Link>
-          <Link href="/about" style={{ color: "#c6cbd6", fontSize: 14 }}>About</Link>
-          <Link href="/services" style={{ color: "#c6cbd6", fontSize: 14 }}>Services</Link>
-          <Link href="/caribbean-connection" style={{ color: "#c6cbd6", fontSize: 14 }}>Caribbean Connection</Link>
-          <Link href="/news" style={{ color: "#c6cbd6", fontSize: 14 }}>News &amp; Insights</Link>
-          <Link href="/contact" style={{ color: "#c6cbd6", fontSize: 14 }}>Contact</Link>
+          <span className="eyebrow eyebrow-sky" style={{ letterSpacing: ".16em" }}>{labels.footerCompany}</span>
+          <Link href="/" style={{ color: "#fff", fontSize: 14 }}>{labels.home}</Link>
+          <Link href="/about" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.about}</Link>
+          <Link href="/services" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.services}</Link>
+          <Link href="/caribbean-connection" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.caribbean}</Link>
+          <Link href="/news" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.news}</Link>
+          <Link href="/contact" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.contact}</Link>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <span className="eyebrow eyebrow-sky" style={{ letterSpacing: ".16em" }}>Healthy Home Resources</span>
-          {shop && <Link href="/shop" style={{ color: "#c6cbd6", fontSize: 14 }}>Shop</Link>}
-          <Link href="/healthy-home-resources/aip-products" style={{ color: "#c6cbd6", fontSize: 14 }}>AIP Products</Link>
-          <Link href="/healthy-home-resources/wellness" style={{ color: "#c6cbd6", fontSize: 14 }}>WELLness Resources</Link>
-          <Link href="/healthy-home-resources/home-health-series" style={{ color: "#c6cbd6", fontSize: 14 }}>Home Health Series</Link>
-          <Link href="/healthy-home-resources/aip-partners" style={{ color: "#c6cbd6", fontSize: 14 }}>AIP Partners</Link>
-          <a href={etsyUrl} target="_blank" rel="noreferrer" style={{ color: "#c6cbd6", fontSize: 14 }}>Etsy Shop</a>
+          <span className="eyebrow eyebrow-sky" style={{ letterSpacing: ".16em" }}>{labels.hhr}</span>
+          <Link href={SHOP_PATH} style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.shop}</Link>
+          <Link href="/healthy-home-resources/aip-products" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.aipProducts}</Link>
+          <Link href="/healthy-home-resources/wellness" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.wellness}</Link>
+          <Link href="/healthy-home-resources/home-health-series" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.homeHealth}</Link>
+          <Link href="/healthy-home-resources/aip-partners" style={{ color: "#c6cbd6", fontSize: 14 }}>{labels.aipPartners}</Link>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <span className="eyebrow eyebrow-sky" style={{ letterSpacing: ".16em" }}>Contact</span>
+          <span className="eyebrow eyebrow-sky" style={{ letterSpacing: ".16em" }}>{labels.footerContact}</span>
           <a href={`mailto:${contact.email}`} style={{ color: "#fff", fontSize: 14 }}>{contact.email}</a>
           <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} style={{ color: "#fff", fontSize: 14 }}>{contact.phone}</a>
           {(contact.address || contact.addressLine2) && <span style={{ color: "#c6cbd6", fontSize: 14, lineHeight: 1.6 }}>{contact.address}{contact.address && contact.addressLine2 && <br />}{contact.addressLine2}</span>}

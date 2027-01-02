@@ -52,7 +52,7 @@ test("the image-by-ASIN address is upper-cased and sized; store keys are checked
   assert.equal(amazonImageUrl("b0cxyz1234"), "https://images-na.ssl-images-amazon.com/images/P/B0CXYZ1234.01._SL500_.jpg");
   assert.equal(amazonImageUrl("B0CXYZ1234", 160), "https://images-na.ssl-images-amazon.com/images/P/B0CXYZ1234.01._SL160_.jpg");
   assert.equal(isRetailer("amazon"), true);
-  assert.equal(isRetailer("etsy"), true);
+  assert.equal(isRetailer("etsy"), false); // retired
   assert.equal(isRetailer("other"), true);
   assert.equal(isRetailer(""), false); // "Detect from the link" on the add form
   assert.equal(isRetailer("walmart"), false);
